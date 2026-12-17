@@ -13,7 +13,13 @@ export function ToastProvider({ children }) {
   const addToast = useCallback(
     ({ title, message, type = 'info', duration = 4000 }) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev, { id, title, message, type }]);
+      setToasts((prev) => {
+        const duplicate = prev.some(
+          (t) => t.title === title && t.message === message && t.type === type
+        );
+        if (duplicate) return prev;
+        return [...prev, { id, title, message, type }];
+      });
       if (duration > 0) {
         setTimeout(() => dismissToast(id), duration);
       }

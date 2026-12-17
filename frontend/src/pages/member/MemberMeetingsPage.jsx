@@ -11,6 +11,7 @@ export default function MemberMeetingsPage() {
   const { addToast } = useToast();
   const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState(null);
 
   const loadData = () => {
     setLoading(true);
@@ -24,13 +25,19 @@ export default function MemberMeetingsPage() {
     loadData();
   }, []);
 
-  const handleRsvp = async (invitationId, status) => {
+  const handleRsvp = async (inv, status) => {
+    if (inv.status === status || updatingId === inv.id) return;
+    setUpdatingId(inv.id);
     try {
-      await meetingService.updateInvitation(invitationId, { status });
+      await meetingService.updateInvitation(inv.id, { status });
+      setInvitations((prev) =>
+        prev.map((item) => (item.id === inv.id ? { ...item, status } : item))
+      );
       addToast({ type: 'success', title: `Invitation ${status}` });
-      loadData();
     } catch (err) {
       addToast({ type: 'error', title: 'Update failed', message: extractApiError(err) });
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -63,34 +70,66 @@ export default function MemberMeetingsPage() {
         </div>
       ) : (
         <div className="grid gap-4">
-          {invitations.map((inv) => (
-            <div key={inv.id} className="card-surface p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-semibold text-slate-900 dark:text-white">
-                    {inv.meetingId?.title}
-                  </h3>
-                  <Badge tone={inv.status === 'accepted' ? 'emerald' : inv.status === 'declined' ? 'rose' : 'brand'}>
-                    {inv.status}
-                  </Badge>
+          {invitations.map((inv) => {
+            const isResponded = inv.status === 'accepted' || inv.status === 'declined';
+            return (
+              <div
+                key={inv.id}
+                className="card-surface p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-semibold text-slate-900 dark:text-white">
+                      {inv.meetingId?.title}
+                    </h3>
+                    <Badge
+                      tone={
+                        inv.status === 'accepted'
+                          ? 'emerald'
+                          : inv.status === 'declined'
+                          ? 'rose'
+                          : 'brand'
+                      }
+                    >
+                      {inv.status}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {new Date(inv.meetingId?.meetingDate).toLocaleDateString('en-IN')} ·{' '}
+                    {inv.meetingId?.startTime}–{inv.meetingId?.endTime} · Venue:{' '}
+                    {inv.meetingId?.venue}
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  {new Date(inv.meetingId?.meetingDate).toLocaleDateString('en-IN')} ·{' '}
-                  {inv.meetingId?.startTime}–{inv.meetingId?.endTime} · Venue: {inv.meetingId?.venue}
-                </p>
+                <div className="flex items-center gap-2">
+                  {isResponded ? (
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Response recorded ({inv.status})
+                    </span>
+                  ) : (
+                    <>
+                      <Button
+                        size="sm"
+                        loading={updatingId === inv.id}
+                        onClick={() => handleRsvp(inv, 'accepted')}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Accept
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={updatingId === inv.id}
+                        onClick={() => handleRsvp(inv, 'declined')}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Decline
+                      </Button>
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => handleRsvp(inv.id, 'accepted')}>
-                  <Check className="h-3.5 w-3.5" />
-                  Accept
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => handleRsvp(inv.id, 'declined')}>
-                  <X className="h-3.5 w-3.5" />
-                  Decline
-                </Button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
