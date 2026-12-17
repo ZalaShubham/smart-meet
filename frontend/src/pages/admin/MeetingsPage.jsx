@@ -10,6 +10,8 @@ import {
   Pencil,
   Search,
   MessageCircle,
+  CheckCircle2,
+  Eye,
 } from 'lucide-react';
 import { meetingService } from '../../services/meetingService';
 import { organizationService } from '../../services/organizationService';
@@ -39,6 +41,8 @@ export default function MeetingsPage() {
   const [inviteMembersList, setInviteMembersList] = useState([]);
   const [inviteChannels, setInviteChannels] = useState(['email']);
   const [inviteTemplate, setInviteTemplate] = useState('');
+  const [completedDetail, setCompletedDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const buildWhatsAppGroupShareUrl = (meeting, template) => {
@@ -194,6 +198,34 @@ export default function MeetingsPage() {
     }
   };
 
+  const handleCompleteMeeting = async (m) => {
+    try {
+      const res = await meetingService.complete(m.id);
+      addToast({
+        type: 'success',
+        title: 'Meeting Completed',
+        message: `${m.title} closed. QR codes invalidated (${res.totalAbsentCount || 0} absent recorded).`,
+      });
+      fetchMeetings();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Could not complete meeting', message: extractApiError(err) });
+    }
+  };
+
+  const openCompletedDetails = async (m) => {
+    setDetailLoading(true);
+    setCompletedDetail({ meeting: m });
+    try {
+      const data = await meetingService.getHistoryDetails(m.id);
+      setCompletedDetail(data);
+    } catch (err) {
+      addToast({ type: 'error', title: 'Load failed', message: extractApiError(err) });
+      setCompletedDetail(null);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const handleInviteAllOrg = async (m) => {
     try {
       const res = await meetingService.addInvitations(m.id, { inviteAllOrgMembers: true });
@@ -310,29 +342,44 @@ export default function MeetingsPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => handleInviteAllOrg(m)}>
-                    <Users className="h-3.5 w-3.5" />
-                    Invite Org Members
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => openSendInvitesModal(m)}
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    Send Invites
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => openEdit(m)}>
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => handleDuplicate(m)}>
-                    <Copy className="h-3.5 w-3.5" />
-                    Duplicate
-                  </Button>
-                  <Button size="sm" variant="danger" onClick={() => handleDelete(m)}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  {m.status === 'completed' ? (
+                    <Button size="sm" variant="secondary" onClick={() => openCompletedDetails(m)}>
+                      <Eye className="h-3.5 w-3.5" />
+                      View Details
+                    </Button>
+                  ) : (
+                    <>
+                      <Button size="sm" variant="secondary" onClick={() => handleInviteAllOrg(m)}>
+                        <Users className="h-3.5 w-3.5" />
+                        Invite Org Members
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => openSendInvitesModal(m)}
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        Send Invites
+                      </Button>
+                      {m.status !== 'cancelled' && (
+                        <Button size="sm" onClick={() => handleCompleteMeeting(m)}>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Complete Meeting
+                        </Button>
+                      )}
+                      <Button size="sm" variant="secondary" onClick={() => openEdit(m)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={() => handleDuplicate(m)}>
+                        <Copy className="h-3.5 w-3.5" />
+                        Duplicate
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => handleDelete(m)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -519,6 +566,78 @@ export default function MeetingsPage() {
             </div>
           </div>
         </div>
+      </Modal>
+      {/* Completed Meeting Read-Only Details Modal */}
+      <Modal
+        open={Boolean(completedDetail)}
+        onClose={() => setCompletedDetail(null)}
+        title={completedDetail?.meeting?.title || 'Meeting Details'}
+        description="This meeting is completed and locked for editing."
+        maxWidth="max-w-2xl"
+      >
+        {detailLoading ? (
+          <div className="space-y-3 py-4">
+            <Skeleton className="h-6 w-1/2" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : completedDetail ? (
+          <div className="space-y-4">
+            <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-950/60">
+              <p>
+                <strong>Organization:</strong> {completedDetail.meeting.organizationId?.name}
+              </p>
+              <p>
+                <strong>Organizer:</strong>{' '}
+                {completedDetail.meeting.organizerId?.name ||
+                  completedDetail.meeting.organizerName ||
+                  'Admin'}
+              </p>
+              <p>
+                <strong>Date:</strong>{' '}
+                {new Date(completedDetail.meeting.meetingDate).toLocaleDateString('en-IN')}
+              </p>
+              <p>
+                <strong>Time:</strong> {completedDetail.meeting.startTime} –{' '}
+                {completedDetail.meeting.endTime}
+              </p>
+              <p className="sm:col-span-2">
+                <strong>Venue:</strong> {completedDetail.meeting.venue}
+              </p>
+              {completedDetail.meeting.description && (
+                <p className="sm:col-span-2">
+                  <strong>Description:</strong> {completedDetail.meeting.description}
+                </p>
+              )}
+            </div>
+
+            {completedDetail.counts && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-slate-200 p-3 text-center dark:border-slate-800">
+                  <p className="text-[11px] text-slate-500">Invited</p>
+                  <p className="mt-1 text-lg font-bold">{completedDetail.counts.totalInvited}</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-3 text-center dark:border-slate-800">
+                  <p className="text-[11px] text-slate-500">Attended</p>
+                  <p className="mt-1 text-lg font-bold text-emerald-600">
+                    {completedDetail.counts.attendedCount}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-3 text-center dark:border-slate-800">
+                  <p className="text-[11px] text-slate-500">Late</p>
+                  <p className="mt-1 text-lg font-bold text-amber-600">
+                    {completedDetail.counts.lateCount}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-3 text-center dark:border-slate-800">
+                  <p className="text-[11px] text-slate-500">Absent</p>
+                  <p className="mt-1 text-lg font-bold text-rose-600">
+                    {completedDetail.counts.absentCount}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

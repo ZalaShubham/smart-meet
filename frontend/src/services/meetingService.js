@@ -25,6 +25,10 @@ export const meetingService = {
     const { data } = await api.patch(`/meetings/${id}`, payload);
     return data.data.meeting;
   },
+  async complete(id) {
+    const { data } = await api.post(`/meetings/${id}/complete`);
+    return data.data;
+  },
   async duplicate(id) {
     const { data } = await api.post(`/meetings/${id}/duplicate`);
     return data.data.meeting;

@@ -3,6 +3,8 @@ const Invitation = require('../models/Invitation');
 const Member = require('../models/Member');
 const Organization = require('../models/Organization');
 const Attendance = require('../models/Attendance');
+const QRToken = require('../models/QRToken');
+const { runAbsentDetectionForMeeting } = require('../services/attendanceSummaryService');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
@@ -727,6 +729,43 @@ const getMeetingHistoryDetails = asyncHandler(async (req, res) => {
   });
 });
 
+const completeMeeting = asyncHandler(async (req, res) => {
+  const meeting = await Meeting.findById(req.params.id);
+  if (!meeting) {
+    throw new AppError('Meeting not found', 404, 'MEETING_NOT_FOUND');
+  }
+  if (meeting.status === 'cancelled') {
+    throw new AppError('Cannot complete a cancelled meeting', 400, 'MEETING_CANCELLED');
+  }
+
+  // Invalidate all active QR codes immediately
+  await QRToken.updateMany(
+    { meetingId: meeting._id, isRevoked: false },
+    { $set: { isRevoked: true } }
+  );
+
+  // Marks meeting completed, sets isAttendanceActive=false, and runs idempotent absent detection
+  const absentResult = await runAbsentDetectionForMeeting(meeting._id);
+
+  await recordAudit({
+    actorId: req.user._id,
+    action: 'MEETING_COMPLETED',
+    entityType: 'Meeting',
+    entityId: meeting._id,
+    after: {
+      status: 'completed',
+      newlyMarkedAbsent: absentResult.newlyMarkedCount,
+      totalAbsent: absentResult.totalAbsentCount,
+    },
+    req,
+  });
+
+  return sendSuccess(res, {
+    message: 'Meeting marked completed. QR codes invalidated and absent detection finished.',
+    data: absentResult,
+  });
+});
+
 module.exports = {
   listMeetings,
   getMeeting,
@@ -734,6 +773,7 @@ module.exports = {
   getMeetingHistoryDetails,
   createMeeting,
   updateMeeting,
+  completeMeeting,
   duplicateMeeting,
   deleteMeeting,
   addInvitations,

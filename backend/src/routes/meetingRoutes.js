@@ -23,6 +23,7 @@ router.post('/', meetingController.createMeeting);
 router.get('/:id', meetingController.getMeeting);
 router.get('/:id/history-details', meetingController.getMeetingHistoryDetails);
 router.patch('/:id', meetingController.updateMeeting);
+router.post('/:id/complete', meetingController.completeMeeting);
 router.delete('/:id', meetingController.deleteMeeting);
 router.post('/:id/duplicate', meetingController.duplicateMeeting);
 router.post('/:id/invitations', meetingController.addInvitations);
