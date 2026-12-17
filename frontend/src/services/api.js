@@ -98,6 +98,9 @@ api.interceptors.response.use(
 );
 
 export function extractApiError(error, fallback = 'Something went wrong') {
+  if (error?.response?.status === 405 && !import.meta.env.VITE_API_BASE_URL) {
+    return 'Backend API URL is not configured (VITE_API_BASE_URL is missing in Vercel). Deploy the backend and set VITE_API_BASE_URL.';
+  }
   return (
     error?.response?.data?.message ||
     error?.message ||

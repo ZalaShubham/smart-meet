@@ -71,7 +71,12 @@ export default function LiveAttendancePage() {
     const token = getAccessToken();
     if (!token) return undefined;
 
-    const socket = io(window.location.origin, {
+    const apiUrl = import.meta.env.VITE_API_BASE_URL || '';
+    const socketOrigin = apiUrl.startsWith('http')
+      ? apiUrl.replace(/\/api\/v1\/?$/, '')
+      : window.location.origin;
+
+    const socket = io(socketOrigin, {
       auth: { token },
       transports: ['websocket', 'polling'],
     });
