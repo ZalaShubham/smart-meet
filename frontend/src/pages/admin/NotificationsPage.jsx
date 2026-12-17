@@ -217,23 +217,30 @@ export default function NotificationsPage() {
                     {formatDateTime(n.createdAt)}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <div className="flex justify-end gap-2">
-                      {n.channel === 'whatsapp' && (
-                        <Button
-                          size="sm"
-                          onClick={() => handleOpenWhatsAppAndMark(n)}
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          Open & Send
-                        </Button>
-                      )}
-                      {n.status === 'failed' && (
-                        <Button size="sm" variant="secondary" onClick={() => handleRetry(n.id)}>
-                          <RefreshCw className="h-3.5 w-3.5" />
-                          Retry
-                        </Button>
-                      )}
-                    </div>
+                    {n.status === 'sent' || n.status === 'delivered' ? (
+                      <Badge tone="emerald">
+                        <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                        Done
+                      </Badge>
+                    ) : (
+                      <div className="flex justify-end gap-2">
+                        {n.channel === 'whatsapp' && (
+                          <Button
+                            size="sm"
+                            onClick={() => handleOpenWhatsAppAndMark(n)}
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            Open & Send
+                          </Button>
+                        )}
+                        {n.status === 'failed' && (
+                          <Button size="sm" variant="secondary" onClick={() => handleRetry(n.id)}>
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            Retry
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))
