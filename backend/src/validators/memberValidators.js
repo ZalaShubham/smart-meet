@@ -7,9 +7,10 @@ const createMemberSchema = z.object({
   memberId: z
     .string()
     .trim()
-    .min(2, 'Member ID must be at least 2 characters')
     .max(40)
-    .transform((v) => v.toUpperCase()),
+    .transform((v) => v.toUpperCase())
+    .optional()
+    .or(z.literal('')),
   fullName: z.string().trim().min(2, 'Full name is required').max(120),
   email: z.string().trim().email('Invalid email address').toLowerCase().optional().or(z.literal('')),
   mobile: z.string().trim().regex(mobileRegex, 'Mobile number must be 10–15 digits'),

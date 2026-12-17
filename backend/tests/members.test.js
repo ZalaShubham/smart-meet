@@ -189,4 +189,30 @@ describe('SmartMeet Phase 2 — Organization, Member & Excel Import/Export', () 
     expect(guestsList.status).toBe(200);
     expect(guestsList.body.data.items.length).toBe(1);
   });
+
+  it('auto-generates Member IDs as FIRST3LETTERS-LAST2DIGITS (e.g. SHU-18)', async () => {
+    const { token, org } = await setupAdminAndOrg();
+
+    const m1 = await request(app)
+      .post('/api/v1/members')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fullName: 'Shubham Zala',
+        mobile: '+919016203218',
+        organizationId: org.id,
+      });
+    expect(m1.status).toBe(201);
+    expect(m1.body.data.member.memberId).toBe('SHU-18');
+
+    const m2 = await request(app)
+      .post('/api/v1/members')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fullName: 'Shubham Patel',
+        mobile: '+919888888818',
+        organizationId: org.id,
+      });
+    expect(m2.status).toBe(201);
+    expect(m2.body.data.member.memberId).toBe('SHU-18-2');
+  });
 });

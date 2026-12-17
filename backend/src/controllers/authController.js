@@ -8,6 +8,7 @@ const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
 const { generateSecureToken, hashToken } = require('../utils/crypto');
+const { generateUniqueMemberId } = require('../utils/memberIdGenerator');
 const {
   REFRESH_COOKIE_NAME,
   signAccessToken,
@@ -124,7 +125,7 @@ async function linkOrCreateMemberForOrg(user, organizationId) {
     member.status = 'active';
     await member.save();
   } else {
-    const generatedId = `MEM-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 90)}`;
+    const generatedId = await generateUniqueMemberId(user.name, user.mobile, organizationId);
     member = await Member.create({
       memberId: generatedId,
       fullName: user.name,

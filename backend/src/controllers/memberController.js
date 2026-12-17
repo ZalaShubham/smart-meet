@@ -3,6 +3,7 @@ const Organization = require('../models/Organization');
 const GuestAttendee = require('../models/GuestAttendee');
 const { ROLES } = require('../config/roles');
 const AppError = require('../utils/AppError');
+const { generateUniqueMemberId } = require('../utils/memberIdGenerator');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
 const { recordAudit } = require('../services/auditService');
@@ -72,11 +73,19 @@ const listMembers = asyncHandler(async (req, res) => {
 });
 
 const createMember = asyncHandler(async (req, res) => {
-  const payload = req.body;
+  const payload = { ...req.body };
 
   const org = await Organization.findById(payload.organizationId).lean();
   if (!org) {
     throw new AppError('Organization not found', 404, 'ORG_NOT_FOUND');
+  }
+
+  if (!payload.memberId) {
+    payload.memberId = await generateUniqueMemberId(
+      payload.fullName,
+      payload.mobile,
+      payload.organizationId
+    );
   }
 
   const duplicate = await Member.findOne({

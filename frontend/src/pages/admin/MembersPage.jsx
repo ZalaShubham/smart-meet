@@ -569,14 +569,14 @@ export default function MembersPage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
-              label="Unique Member ID"
-              placeholder="MEM001"
+              label="Unique Member ID (auto if blank)"
+              placeholder="Auto (e.g. SHU-18)"
               error={memberForm.formState.errors.memberId?.message}
-              {...memberForm.register('memberId', { required: 'Member ID is required' })}
+              {...memberForm.register('memberId')}
             />
             <Input
               label="Full Name"
-              placeholder="Rahul Sharma"
+              placeholder="Shubham Zala"
               error={memberForm.formState.errors.fullName?.message}
               {...memberForm.register('fullName', { required: 'Full name is required' })}
             />
