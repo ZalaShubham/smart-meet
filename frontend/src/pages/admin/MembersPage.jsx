@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import {
   Users,
@@ -25,6 +26,8 @@ import EmptyState from '../../components/ui/EmptyState';
 
 export default function MembersPage() {
   const { addToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialOrgId = searchParams.get('organizationId') || '';
 
   const [tab, setTab] = useState('members'); // 'members' | 'guests'
   const [organizations, setOrganizations] = useState([]);
@@ -35,7 +38,7 @@ export default function MembersPage() {
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
-  const [orgFilter, setOrgFilter] = useState('all');
+  const [orgFilter, setOrgFilter] = useState(initialOrgId);
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
 
@@ -59,6 +62,7 @@ export default function MembersPage() {
       .then((res) => {
         setOrganizations(res.items);
         if (res.items.length > 0) {
+          setOrgFilter((prev) => prev || res.items[0].id);
           setImportOrgId((prev) => prev || res.items[0].id);
         }
       })
@@ -66,6 +70,11 @@ export default function MembersPage() {
   }, []);
 
   const fetchMembers = useCallback(async () => {
+    if (!orgFilter) {
+      setMembers([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await memberService.list({
@@ -320,12 +329,14 @@ export default function MembersPage() {
         <select
           value={orgFilter}
           onChange={(e) => {
+            const nextOrg = e.target.value;
             setPage(1);
-            setOrgFilter(e.target.value);
+            setOrgFilter(nextOrg);
+            setSearchParams(nextOrg ? { organizationId: nextOrg } : {});
           }}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
         >
-          <option value="all">All Organizations</option>
+          {organizations.length === 0 && <option value="">No Organizations</option>}
           {organizations.map((org) => (
             <option key={org.id} value={org.id}>
               {org.name} ({org.code})

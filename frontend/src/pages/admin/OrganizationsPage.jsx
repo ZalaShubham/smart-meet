@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { Building2, Plus, Search, Pencil, Power } from 'lucide-react';
+import { Building2, Plus, Search, Pencil, Power, Users } from 'lucide-react';
 import { organizationService } from '../../services/organizationService';
 import { extractApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -216,22 +217,31 @@ export default function OrganizationsPage() {
                 </div>
               </div>
 
-              {isSuperAdmin && (
-                <div className="mt-4 flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                  <Button variant="secondary" size="sm" onClick={() => openEditModal(org)}>
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit
-                  </Button>
-                  <Button
-                    variant={org.isActive ? 'danger' : 'secondary'}
-                    size="sm"
-                    onClick={() => toggleOrgStatus(org)}
-                  >
-                    <Power className="h-3.5 w-3.5" />
-                    {org.isActive ? 'Deactivate' : 'Activate'}
-                  </Button>
-                </div>
-              )}
+              <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <Link
+                  to={`/admin/members?organizationId=${org.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  View Members
+                </Link>
+                {isSuperAdmin && (
+                  <div className="flex gap-2">
+                    <Button variant="secondary" size="sm" onClick={() => openEditModal(org)}>
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                    <Button
+                      variant={org.isActive ? 'danger' : 'secondary'}
+                      size="sm"
+                      onClick={() => toggleOrgStatus(org)}
+                    >
+                      <Power className="h-3.5 w-3.5" />
+                      {org.isActive ? 'Deactivate' : 'Activate'}
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
           ))}
         </div>

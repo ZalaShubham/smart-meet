@@ -120,21 +120,28 @@ async function linkOrCreateMemberForOrg(user, organizationId) {
   if (member) {
     if (!member.userId) {
       member.userId = user._id;
-      await member.save();
     }
-    return member;
+    member.status = 'active';
+    await member.save();
+  } else {
+    const generatedId = `MEM-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 90)}`;
+    member = await Member.create({
+      memberId: generatedId,
+      fullName: user.name,
+      email: user.email,
+      mobile: user.mobile,
+      organizationId,
+      userId: user._id,
+      status: 'active',
+    });
   }
 
-  const generatedId = `MEM-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 90)}`;
-  member = await Member.create({
-    memberId: generatedId,
-    fullName: user.name,
-    email: user.email,
-    mobile: user.mobile,
-    organizationId,
-    userId: user._id,
-    status: 'active',
-  });
+  // Deactivate previous active member links for this user in other organizations (preserving history)
+  await Member.updateMany(
+    { userId: user._id, organizationId: { $ne: organizationId }, status: 'active' },
+    { $set: { status: 'inactive' } }
+  );
+
   return member;
 }
 

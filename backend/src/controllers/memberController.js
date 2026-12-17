@@ -1,6 +1,7 @@
 const Member = require('../models/Member');
 const Organization = require('../models/Organization');
 const GuestAttendee = require('../models/GuestAttendee');
+const { ROLES } = require('../config/roles');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
@@ -15,12 +16,17 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function buildMemberFilter(query) {
+function buildMemberFilter(query, user) {
   const { search, organizationId, status } = query;
   const filter = {};
-  if (organizationId && organizationId !== 'all') {
+
+  // Meeting Admins assigned to an organization can only see their own organization's members
+  if (user?.role === ROLES.MEETING_ADMIN && user?.organizationId) {
+    filter.organizationId = user.organizationId;
+  } else if (organizationId && organizationId !== 'all') {
     filter.organizationId = organizationId;
   }
+
   if (status && status !== 'all') {
     filter.status = status;
   }
@@ -38,7 +44,7 @@ function buildMemberFilter(query) {
 
 const listMembers = asyncHandler(async (req, res) => {
   const { page, limit } = req.query;
-  const filter = buildMemberFilter(req.query);
+  const filter = buildMemberFilter(req.query, req.user);
   const skip = (page - 1) * limit;
 
   const [members, total] = await Promise.all([
@@ -247,7 +253,7 @@ const importMembers = asyncHandler(async (req, res) => {
 
 const exportMembers = asyncHandler(async (req, res) => {
   const format = req.query.format === 'csv' ? 'csv' : 'xlsx';
-  const filter = buildMemberFilter(req.query);
+  const filter = buildMemberFilter(req.query, req.user);
 
   const file = await generateMembersExportBuffer({ filter, format });
 
@@ -278,7 +284,9 @@ const downloadImportTemplate = asyncHandler(async (_req, res) => {
 const listGuests = asyncHandler(async (req, res) => {
   const { organizationId } = req.query;
   const filter = {};
-  if (organizationId && organizationId !== 'all') {
+  if (req.user?.role === ROLES.MEETING_ADMIN && req.user?.organizationId) {
+    filter.organizationId = req.user.organizationId;
+  } else if (organizationId && organizationId !== 'all') {
     filter.organizationId = organizationId;
   }
 
