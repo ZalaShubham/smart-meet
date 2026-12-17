@@ -9,6 +9,14 @@ export const meetingService = {
     const { data } = await api.get(`/meetings/${id}`);
     return data.data;
   },
+  async getHistoryList(params) {
+    const { data } = await api.get('/meetings/history', { params });
+    return data.data.items;
+  },
+  async getHistoryDetails(id) {
+    const { data } = await api.get(`/meetings/${id}/history-details`);
+    return data.data;
+  },
   async create(payload) {
     const { data } = await api.post('/meetings', payload);
     return data.data.meeting;

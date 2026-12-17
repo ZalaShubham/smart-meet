@@ -253,6 +253,22 @@ describe('SmartMeet Phases 3–10 — Meetings, QR, Selfie, Absent Detection, Re
       .set('Authorization', `Bearer ${token}`);
     expect(auditRes.status).toBe(200);
     expect(auditRes.body.data.items.length).toBeGreaterThan(0);
+
+    // Meeting History list & details
+    const histListRes = await request(app)
+      .get('/api/v1/meetings/history')
+      .set('Authorization', `Bearer ${token}`);
+    expect(histListRes.status).toBe(200);
+    expect(histListRes.body.data.items.length).toBe(1);
+    expect(histListRes.body.data.items[0].presentCount).toBe(1);
+    expect(histListRes.body.data.items[0].absentCount).toBe(1);
+
+    const histDetailRes = await request(app)
+      .get(`/api/v1/meetings/${meeting.id}/history-details`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(histDetailRes.status).toBe(200);
+    expect(histDetailRes.body.data.counts.attendedCount).toBe(1);
+    expect(histDetailRes.body.data.attendees.length).toBe(2);
   });
 
   it('enforces GPS border radius: blocks out-of-range check-ins (403) and allows nearby check-ins (201)', async () => {

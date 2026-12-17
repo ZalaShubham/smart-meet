@@ -18,8 +18,10 @@ router.patch(
 router.use(authorize(ROLES.SUPER_ADMIN, ROLES.MEETING_ADMIN));
 
 router.get('/', meetingController.listMeetings);
+router.get('/history', meetingController.getMeetingHistoryList);
 router.post('/', meetingController.createMeeting);
 router.get('/:id', meetingController.getMeeting);
+router.get('/:id/history-details', meetingController.getMeetingHistoryDetails);
 router.patch('/:id', meetingController.updateMeeting);
 router.delete('/:id', meetingController.deleteMeeting);
 router.post('/:id/duplicate', meetingController.duplicateMeeting);

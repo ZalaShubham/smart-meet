@@ -2,6 +2,7 @@ const nodemailer = require('nodemailer');
 const env = require('../config/env');
 
 function isSmtpConfigured() {
+  if (env.isTest) return false;
   return Boolean(env.smtp.host && env.smtp.user && env.smtp.pass);
 }
 

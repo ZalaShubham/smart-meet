@@ -2,6 +2,7 @@ const Meeting = require('../models/Meeting');
 const Invitation = require('../models/Invitation');
 const Member = require('../models/Member');
 const Organization = require('../models/Organization');
+const Attendance = require('../models/Attendance');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
@@ -564,9 +565,173 @@ const getMyMeetingsAndInvitations = asyncHandler(async (req, res) => {
   });
 });
 
+const getMeetingHistoryList = asyncHandler(async (req, res) => {
+  const { organizationId = 'all', search = '', status = 'completed' } = req.query;
+
+  const filter = {};
+  if (status === 'all_past') {
+    filter.status = { $in: ['completed', 'cancelled'] };
+  } else {
+    filter.status = status;
+  }
+  if (organizationId && organizationId !== 'all') {
+    filter.organizationId = organizationId;
+  }
+  if (search) {
+    const regex = new RegExp(escapeRegex(search.trim()), 'i');
+    filter.$or = [{ title: regex }, { venue: regex }, { description: regex }];
+  }
+
+  const meetings = await Meeting.find(filter)
+    .populate('organizationId', 'name code')
+    .populate('organizerId', 'name email')
+    .sort({ meetingDate: -1, createdAt: -1 })
+    .limit(100)
+    .lean();
+
+  const meetingIds = meetings.map((m) => m._id);
+
+  const [invCounts, attStats] = meetingIds.length
+    ? await Promise.all([
+        Invitation.aggregate([
+          { $match: { meetingId: { $in: meetingIds } } },
+          { $group: { _id: '$meetingId', invitedCount: { $sum: 1 } } },
+        ]),
+        Attendance.aggregate([
+          { $match: { meetingId: { $in: meetingIds } } },
+          {
+            $group: {
+              _id: { meetingId: '$meetingId', status: '$status', attendeeType: '$attendeeType' },
+              count: { $sum: 1 },
+            },
+          },
+        ]),
+      ])
+    : [[], []];
+
+  const invMap = new Map(invCounts.map((c) => [c._id.toString(), c.invitedCount]));
+  const statsMap = new Map();
+
+  attStats.forEach((row) => {
+    const mId = row._id.meetingId.toString();
+    if (!statsMap.has(mId)) {
+      statsMap.set(mId, {
+        presentCount: 0,
+        lateCount: 0,
+        absentCount: 0,
+        excusedCount: 0,
+        guestCount: 0,
+      });
+    }
+    const entry = statsMap.get(mId);
+    if (row._id.attendeeType === 'guest') {
+      entry.guestCount += row.count;
+    } else if (row._id.status === 'present') {
+      entry.presentCount += row.count;
+    } else if (row._id.status === 'late') {
+      entry.presentCount += row.count;
+      entry.lateCount += row.count;
+    } else if (row._id.status === 'absent') {
+      entry.absentCount += row.count;
+    } else if (row._id.status === 'excused') {
+      entry.excusedCount += row.count;
+    }
+  });
+
+  const items = meetings.map((m) => {
+    const mId = m._id.toString();
+    const s = statsMap.get(mId) || {
+      presentCount: 0,
+      lateCount: 0,
+      absentCount: 0,
+      excusedCount: 0,
+      guestCount: 0,
+    };
+    return {
+      ...m,
+      id: m._id,
+      invitedCount: invMap.get(mId) || 0,
+      ...s,
+    };
+  });
+
+  return sendSuccess(res, {
+    message: 'Meeting history retrieved',
+    data: { items },
+  });
+});
+
+const getMeetingHistoryDetails = asyncHandler(async (req, res) => {
+  const meeting = await Meeting.findById(req.params.id)
+    .populate('organizationId', 'name code')
+    .populate('organizerId', 'name email')
+    .lean();
+
+  if (!meeting) {
+    throw new AppError('Meeting not found', 404, 'MEETING_NOT_FOUND');
+  }
+
+  const [invitations, attendanceRecords] = await Promise.all([
+    Invitation.find({ meetingId: meeting._id })
+      .populate('memberId', 'memberId fullName email mobile')
+      .lean(),
+    Attendance.find({ meetingId: meeting._id })
+      .populate('memberId', 'memberId fullName email mobile')
+      .populate('guestId', 'fullName mobile purpose')
+      .sort({ checkInTime: -1, createdAt: -1 })
+      .lean(),
+  ]);
+
+  const counts = {
+    totalInvited: invitations.length,
+    attendedCount: 0,
+    presentCount: 0,
+    lateCount: 0,
+    absentCount: 0,
+    excusedCount: 0,
+    pendingCount: 0,
+    rejectedCount: 0,
+    guestCount: 0,
+  };
+
+  attendanceRecords.forEach((a) => {
+    if (a.attendeeType === 'guest') {
+      counts.guestCount += 1;
+      return;
+    }
+    if (a.status === 'present') {
+      counts.attendedCount += 1;
+      counts.presentCount += 1;
+    } else if (a.status === 'late') {
+      counts.attendedCount += 1;
+      counts.lateCount += 1;
+    } else if (a.status === 'absent') {
+      counts.absentCount += 1;
+    } else if (a.status === 'excused') {
+      counts.excusedCount += 1;
+    } else if (a.status === 'pending_verification') {
+      counts.pendingCount += 1;
+    } else if (a.status === 'rejected') {
+      counts.rejectedCount += 1;
+    }
+  });
+
+  return sendSuccess(res, {
+    message: 'Meeting history details retrieved',
+    data: {
+      meeting: { ...meeting, id: meeting._id },
+      counts,
+      attendees: attendanceRecords.map((a) => ({ ...a, id: a._id })),
+      invitations: invitations.map((i) => ({ ...i, id: i._id })),
+    },
+  });
+});
+
 module.exports = {
   listMeetings,
   getMeeting,
+  getMeetingHistoryList,
+  getMeetingHistoryDetails,
   createMeeting,
   updateMeeting,
   duplicateMeeting,
