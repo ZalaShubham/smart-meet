@@ -20,6 +20,7 @@ import UsersManagementPage from '../pages/admin/UsersManagementPage';
 import OrganizationsPage from '../pages/admin/OrganizationsPage';
 import MembersPage from '../pages/admin/MembersPage';
 import MeetingsPage from '../pages/admin/MeetingsPage';
+import InvitationsPage from '../pages/admin/InvitationsPage';
 import QRAttendancePage from '../pages/admin/QRAttendancePage';
 import LiveAttendancePage from '../pages/admin/LiveAttendancePage';
 import PresentMembersPage from '../pages/admin/PresentMembersPage';
@@ -73,7 +74,7 @@ export default function AppRoutes() {
           <Route path="organizations" element={<OrganizationsPage />} />
           <Route path="members" element={<MembersPage />} />
           <Route path="meetings" element={<MeetingsPage />} />
-          <Route path="invitations" element={<MeetingsPage />} />
+          <Route path="invitations" element={<InvitationsPage />} />
           <Route path="qr-attendance" element={<QRAttendancePage />} />
           <Route path="live-attendance" element={<LiveAttendancePage />} />
           <Route path="present-members" element={<PresentMembersPage />} />
