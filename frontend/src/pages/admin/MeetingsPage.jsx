@@ -9,6 +9,7 @@ import {
   Trash2,
   Pencil,
   Search,
+  MessageCircle,
 } from 'lucide-react';
 import { meetingService } from '../../services/meetingService';
 import { organizationService } from '../../services/organizationService';
@@ -35,9 +36,39 @@ export default function MeetingsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMeeting, setEditingMeeting] = useState(null);
   const [inviteModalMeeting, setInviteModalMeeting] = useState(null);
+  const [inviteMembersList, setInviteMembersList] = useState([]);
   const [inviteChannels, setInviteChannels] = useState(['email']);
   const [inviteTemplate, setInviteTemplate] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const buildWhatsAppInviteUrl = (member, meeting, template) => {
+    const dateStr = new Date(meeting.meetingDate).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+    const text = String(template || '')
+      .replace(/\{\{name\}\}/g, member.fullName || 'Member')
+      .replace(/\{\{title\}\}/g, meeting.title || '')
+      .replace(/\{\{date\}\}/g, dateStr)
+      .replace(/\{\{time\}\}/g, `${meeting.startTime} - ${meeting.endTime}`)
+      .replace(/\{\{venue\}\}/g, meeting.venue || '');
+    let digits = String(member.mobile || '').replace(/[^0-9]/g, '');
+    if (digits.length === 10) digits = `91${digits}`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  };
+
+  const openSendInvitesModal = async (m) => {
+    setInviteModalMeeting(m);
+    setInviteTemplate(m.invitationTemplate || '');
+    setInviteMembersList([]);
+    try {
+      const detail = await meetingService.getById(m.id);
+      setInviteMembersList(detail.invitations || []);
+    } catch {
+      setInviteMembersList([]);
+    }
+  };
 
   const {
     register,
@@ -271,10 +302,7 @@ export default function MeetingsPage() {
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => {
-                      setInviteModalMeeting(m);
-                      setInviteTemplate(m.invitationTemplate || '');
-                    }}
+                    onClick={() => openSendInvitesModal(m)}
                   >
                     <Send className="h-3.5 w-3.5" />
                     Send Invites
@@ -377,7 +405,8 @@ export default function MeetingsPage() {
         open={Boolean(inviteModalMeeting)}
         onClose={() => setInviteModalMeeting(null)}
         title={`Send Invitations — ${inviteModalMeeting?.title || ''}`}
-        description="Customize the message template and choose delivery channels."
+        description="Customize the message template, send via Email/API, or send directly in WhatsApp."
+        maxWidth="max-w-xl"
       >
         <div className="space-y-4">
           <div className="flex gap-4 text-sm">
@@ -407,17 +436,58 @@ export default function MeetingsPage() {
             </label>
           </div>
           <textarea
-            rows={6}
+            rows={5}
             value={inviteTemplate}
             onChange={(e) => setInviteTemplate(e.target.value)}
             className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-950"
           />
+
+          {inviteMembersList.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Direct WhatsApp Send ({inviteMembersList.length} invited members)
+              </p>
+              <div className="max-h-44 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                {inviteMembersList.map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <p className="font-medium text-slate-900 dark:text-white">
+                        {inv.memberId?.fullName}
+                      </p>
+                      <p className="text-slate-500">{inv.memberId?.mobile}</p>
+                    </div>
+                    {inv.memberId?.mobile && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          const url = buildWhatsAppInviteUrl(
+                            inv.memberId,
+                            inviteModalMeeting,
+                            inviteTemplate
+                          );
+                          window.open(url, '_blank', 'noopener,noreferrer');
+                        }}
+                      >
+                        <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                        Open & Send WhatsApp
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setInviteModalMeeting(null)}>
-              Cancel
+              Close
             </Button>
             <Button onClick={handleSendInvitations} loading={submitting}>
-              Send Invitations
+              Send via Server (Email / API)
             </Button>
           </div>
         </div>
