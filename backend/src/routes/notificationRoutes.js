@@ -18,5 +18,6 @@ router.get('/', notificationController.listNotifications);
 router.post('/send', notificationController.sendBulkOrCustomNotification);
 router.post('/meetings/:meetingId/absent', notificationController.sendAbsentNotificationsForMeeting);
 router.post('/:id/retry', notificationController.retryFailedNotification);
+router.post('/:id/mark-manual-sent', notificationController.markManualWhatsAppSent);
 
 module.exports = router;

@@ -203,6 +203,23 @@ const retryFailedNotification = asyncHandler(async (req, res) => {
   });
 });
 
+const markManualWhatsAppSent = asyncHandler(async (req, res) => {
+  const record = await Notification.findById(req.params.id);
+  if (!record) {
+    throw new AppError('Notification record not found', 404, 'NOT_FOUND');
+  }
+  record.status = 'sent';
+  record.providerMessageId = 'wa_me_click_to_chat';
+  record.errorMessage = '';
+  record.sentAt = new Date();
+  await record.save();
+
+  return sendSuccess(res, {
+    message: 'Notification marked as sent via WhatsApp Web',
+    data: { notification: record },
+  });
+});
+
 // Meta WhatsApp Webhook Verification
 const verifyWhatsAppWebhook = (req, res) => {
   const mode = req.query['hub.mode'];
@@ -239,6 +256,7 @@ module.exports = {
   sendBulkOrCustomNotification,
   sendAbsentNotificationsForMeeting,
   retryFailedNotification,
+  markManualWhatsAppSent,
   verifyWhatsAppWebhook,
   handleWhatsAppWebhook,
 };

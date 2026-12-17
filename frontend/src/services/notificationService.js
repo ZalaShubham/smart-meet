@@ -21,4 +21,8 @@ export const notificationService = {
     const { data } = await api.post(`/notifications/${id}/retry`);
     return data.data.notification;
   },
+  async markManualSent(id) {
+    const { data } = await api.post(`/notifications/${id}/mark-manual-sent`);
+    return data.data.notification;
+  },
 };
