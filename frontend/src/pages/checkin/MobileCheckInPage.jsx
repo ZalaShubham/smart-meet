@@ -1,0 +1,415 @@
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Html5Qrcode } from 'html5-qrcode';
+import {
+  Camera,
+  CheckCircle2,
+  MapPin,
+  QrCode,
+  RefreshCw,
+  ShieldCheck,
+  AlertCircle,
+} from 'lucide-react';
+import { attendanceService } from '../../services/attendanceService';
+import { extractApiError } from '../../services/api';
+import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
+import Badge from '../../components/ui/Badge';
+
+export default function MobileCheckInPage() {
+  const [searchParams] = useSearchParams();
+  const initialToken = searchParams.get('token') || '';
+
+  const [token, setToken] = useState(initialToken);
+  const [scanningQr, setScanningQr] = useState(false);
+  const [verifyingToken, setVerifyingToken] = useState(false);
+  const [meetingInfo, setMeetingInfo] = useState(null);
+  const [tokenError, setTokenError] = useState('');
+
+  const [identifier, setIdentifier] = useState('');
+  const [consentGiven, setConsentGiven] = useState(false);
+  const [gpsConsent, setGpsConsent] = useState(false);
+  const [coords, setCoords] = useState(null);
+
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const streamRef = useRef(null);
+  const qrScannerRef = useRef(null);
+
+  const [cameraActive, setCameraActive] = useState(false);
+  const [selfieBlob, setSelfieBlob] = useState(null);
+  const [selfiePreview, setSelfiePreview] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedResult, setSubmittedResult] = useState(null);
+  const [submitError, setSubmitError] = useState('');
+
+  const stopSelfieCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopSelfieCamera();
+      if (qrScannerRef.current) {
+        qrScannerRef.current.stop().catch(() => {});
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!token) {
+      setMeetingInfo(null);
+      return;
+    }
+    let active = true;
+    setVerifyingToken(true);
+    setTokenError('');
+    attendanceService
+      .verifyQR(token)
+      .then((res) => {
+        if (active) setMeetingInfo(res.meeting);
+      })
+      .catch((err) => {
+        if (active) {
+          setMeetingInfo(null);
+          setTokenError(extractApiError(err, 'Invalid or expired QR code'));
+        }
+      })
+      .finally(() => {
+        if (active) setVerifyingToken(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const startQrScanner = async () => {
+    setScanningQr(true);
+    setTokenError('');
+    try {
+      const scanner = new Html5Qrcode('qr-reader-region');
+      qrScannerRef.current = scanner;
+      await scanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          try {
+            const url = new URL(decodedText);
+            const t = url.searchParams.get('token');
+            setToken(t || decodedText);
+          } catch {
+            setToken(decodedText);
+          }
+          scanner.stop().catch(() => {});
+          setScanningQr(false);
+        }
+      );
+    } catch (err) {
+      setScanningQr(false);
+      setTokenError(err?.message || 'Unable to access camera for QR scanning');
+    }
+  };
+
+  const startSelfieCamera = async () => {
+    setSubmitError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraActive(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      }, 50);
+    } catch (err) {
+      setSubmitError(err?.message || 'Camera permission denied. Please allow front camera access.');
+    }
+  };
+
+  const captureSelfie = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return;
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          setSelfieBlob(blob);
+          setSelfiePreview(URL.createObjectURL(blob));
+          stopSelfieCamera();
+        }
+      },
+      'image/jpeg',
+      0.85
+    );
+  };
+
+  const retakeSelfie = () => {
+    if (selfiePreview) URL.revokeObjectURL(selfiePreview);
+    setSelfieBlob(null);
+    setSelfiePreview('');
+    startSelfieCamera();
+  };
+
+  const handleGpsToggle = (checked) => {
+    setGpsConsent(checked);
+    if (checked && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        },
+        () => {
+          setCoords(null);
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    } else {
+      setCoords(null);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitError('');
+
+    if (!identifier.trim()) {
+      setSubmitError('Please enter your Member ID or registered mobile number.');
+      return;
+    }
+    if (!selfieBlob) {
+      setSubmitError('Please capture a live selfie before submitting.');
+      return;
+    }
+    if (!consentGiven) {
+      setSubmitError('Please confirm consent to submit your attendance selfie.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const fd = new FormData();
+      fd.append('token', token);
+      fd.append('identifier', identifier.trim());
+      fd.append('consentGiven', 'true');
+      fd.append('selfie', selfieBlob, 'selfie.jpg');
+      if (gpsConsent && coords) {
+        fd.append('lat', String(coords.lat));
+        fd.append('lng', String(coords.lng));
+      }
+
+      const res = await attendanceService.submitCheckIn(fd);
+      setSubmittedResult(res.attendance);
+    } catch (err) {
+      setSubmitError(extractApiError(err, 'Attendance submission failed'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (submittedResult) {
+    return (
+      <div className="min-h-screen bg-slate-50 px-4 py-10 dark:bg-slate-950">
+        <div className="mx-auto max-w-md card-surface p-8 text-center">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+            <CheckCircle2 className="h-8 w-8" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+            Attendance Submitted
+          </h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            Thank you, <strong>{submittedResult.memberName}</strong> ({submittedResult.memberId}).
+            Your check-in is now pending admin verification.
+          </p>
+          <div className="mt-4 flex justify-center gap-2">
+            <Badge tone="amber">{submittedResult.status}</Badge>
+            {submittedResult.isLate && <Badge tone="rose">Late Arrival</Badge>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 px-4 py-6 dark:bg-slate-950">
+      <div className="mx-auto max-w-md space-y-5">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
+            <QrCode className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+              SmartMeet Check-In
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              QR + Live Selfie Verification
+            </p>
+          </div>
+        </div>
+
+        {!token && (
+          <div className="card-surface p-5 space-y-4">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Scan the meeting QR code displayed by your organizer or paste the QR token.
+            </p>
+            <div id="qr-reader-region" className="overflow-hidden rounded-xl" />
+            {!scanningQr && (
+              <Button onClick={startQrScanner} className="w-full">
+                <QrCode className="h-4 w-4" />
+                Open QR Scanner
+              </Button>
+            )}
+            <Input
+              label="Or enter QR token manually"
+              placeholder="Paste QR token..."
+              onChange={(e) => setToken(e.target.value.trim())}
+            />
+          </div>
+        )}
+
+        {verifyingToken && (
+          <div className="card-surface p-6 text-center text-sm text-slate-500">
+            Validating QR token...
+          </div>
+        )}
+
+        {tokenError && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <p className="font-semibold">QR Validation Error</p>
+                <p className="mt-0.5">{tokenError}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToken('');
+                    setTokenError('');
+                  }}
+                  className="mt-2 text-xs font-semibold underline"
+                >
+                  Scan another QR code
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {meetingInfo && (
+          <form onSubmit={handleSubmit} className="card-surface p-5 space-y-5">
+            <div className="rounded-xl bg-brand-50 p-4 dark:bg-brand-950/50">
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-300">
+                {meetingInfo.organizationName}
+              </p>
+              <h2 className="mt-1 text-base font-bold text-slate-900 dark:text-white">
+                {meetingInfo.title}
+              </h2>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                {meetingInfo.venue} · {meetingInfo.startTime} - {meetingInfo.endTime}
+              </p>
+            </div>
+
+            <Input
+              label="Member ID or Registered Mobile Number"
+              placeholder="MEM001 or +919876543210"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+            />
+
+            {/* Live Selfie Capture */}
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                Live Selfie Capture
+              </label>
+
+              {!cameraActive && !selfiePreview && (
+                <Button type="button" variant="secondary" onClick={startSelfieCamera} className="w-full">
+                  <Camera className="h-4 w-4" />
+                  Open Front Camera
+                </Button>
+              )}
+
+              {cameraActive && (
+                <div className="space-y-3">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="w-full rounded-xl border border-slate-200 bg-black dark:border-slate-800"
+                  />
+                  <Button type="button" onClick={captureSelfie} className="w-full">
+                    <Camera className="h-4 w-4" />
+                    Capture Selfie
+                  </Button>
+                </div>
+              )}
+
+              {selfiePreview && (
+                <div className="space-y-3">
+                  <img
+                    src={selfiePreview}
+                    alt="Captured selfie preview"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-800"
+                  />
+                  <Button type="button" variant="secondary" onClick={retakeSelfie} className="w-full">
+                    <RefreshCw className="h-4 w-4" />
+                    Retake Selfie
+                  </Button>
+                </div>
+              )}
+              <canvas ref={canvasRef} className="hidden" />
+            </div>
+
+            {/* Consent Checkboxes */}
+            <div className="space-y-2.5 rounded-xl border border-slate-200 p-3.5 text-xs dark:border-slate-800">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={consentGiven}
+                  onChange={(e) => setConsentGiven(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span className="text-slate-700 dark:text-slate-300">
+                  I consent to submitting this live selfie to the meeting administrator for attendance verification.
+                </span>
+              </label>
+
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={gpsConsent}
+                  onChange={(e) => handleGpsToggle(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" />
+                  Optional: Share approximate venue location signal
+                </span>
+              </label>
+            </div>
+
+            {submitError && (
+              <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{submitError}</p>
+            )}
+
+            <Button type="submit" loading={submitting} className="w-full">
+              <ShieldCheck className="h-4 w-4" />
+              Submit Verified Attendance
+            </Button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

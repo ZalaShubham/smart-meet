@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, Check, X, QrCode } from 'lucide-react';
+import { meetingService } from '../../services/meetingService';
+import { useToast } from '../../context/ToastContext';
+import { extractApiError } from '../../services/api';
+import Button from '../../components/ui/Button';
+import Badge from '../../components/ui/Badge';
+
+export default function MemberMeetingsPage() {
+  const { addToast } = useToast();
+  const [invitations, setInvitations] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadData = () => {
+    setLoading(true);
+    meetingService
+      .getMyInvitations()
+      .then((res) => setInvitations(res.invitations || []))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleRsvp = async (invitationId, status) => {
+    try {
+      await meetingService.updateInvitation(invitationId, { status });
+      addToast({ type: 'success', title: `Invitation ${status}` });
+      loadData();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Update failed', message: extractApiError(err) });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <CalendarDays className="h-6 w-6 text-brand-600" />
+            My Meeting Invitations
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Respond to invitations and scan QR codes during active meetings.
+          </p>
+        </div>
+        <Link
+          to="/check-in"
+          className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+        >
+          <QrCode className="h-4 w-4" />
+          Scan Attendance QR
+        </Link>
+      </div>
+
+      {loading ? (
+        <div className="card-surface p-6 text-sm text-slate-500">Loading invitations...</div>
+      ) : invitations.length === 0 ? (
+        <div className="card-surface p-8 text-center text-sm text-slate-500">
+          No meeting invitations found for your member profile yet.
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          {invitations.map((inv) => (
+            <div key={inv.id} className="card-surface p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-semibold text-slate-900 dark:text-white">
+                    {inv.meetingId?.title}
+                  </h3>
+                  <Badge tone={inv.status === 'accepted' ? 'emerald' : inv.status === 'declined' ? 'rose' : 'brand'}>
+                    {inv.status}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  {new Date(inv.meetingId?.meetingDate).toLocaleDateString('en-IN')} ·{' '}
+                  {inv.meetingId?.startTime}–{inv.meetingId?.endTime} · Venue: {inv.meetingId?.venue}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => handleRsvp(inv.id, 'accepted')}>
+                  <Check className="h-3.5 w-3.5" />
+                  Accept
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => handleRsvp(inv.id, 'declined')}>
+                  <X className="h-3.5 w-3.5" />
+                  Decline
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
