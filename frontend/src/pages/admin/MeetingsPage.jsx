@@ -41,6 +41,21 @@ export default function MeetingsPage() {
   const [inviteTemplate, setInviteTemplate] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const buildWhatsAppGroupShareUrl = (meeting, template) => {
+    const dateStr = new Date(meeting.meetingDate).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+    const text = String(template || '')
+      .replace(/\{\{name\}\}/g, 'Members')
+      .replace(/\{\{title\}\}/g, meeting.title || '')
+      .replace(/\{\{date\}\}/g, dateStr)
+      .replace(/\{\{time\}\}/g, `${meeting.startTime} - ${meeting.endTime}`)
+      .replace(/\{\{venue\}\}/g, meeting.venue || '');
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  };
+
   const buildWhatsAppInviteUrl = (member, meeting, template) => {
     const dateStr = new Date(meeting.meetingDate).toLocaleDateString('en-IN', {
       day: '2-digit',
@@ -482,13 +497,26 @@ export default function MeetingsPage() {
             </div>
           )}
 
-          <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setInviteModalMeeting(null)}>
-              Close
+          <div className="flex flex-wrap justify-between gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const url = buildWhatsAppGroupShareUrl(inviteModalMeeting, inviteTemplate);
+                window.open(url, '_blank', 'noopener,noreferrer');
+              }}
+            >
+              <MessageCircle className="h-4 w-4 text-emerald-600" />
+              Share to WhatsApp Group
             </Button>
-            <Button onClick={handleSendInvitations} loading={submitting}>
-              Send via Server (Email / API)
-            </Button>
+
+            <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => setInviteModalMeeting(null)}>
+                Close
+              </Button>
+              <Button onClick={handleSendInvitations} loading={submitting}>
+                Send All via Server (API / Email)
+              </Button>
+            </div>
           </div>
         </div>
       </Modal>
