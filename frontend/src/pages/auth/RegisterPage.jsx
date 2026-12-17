@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { organizationService } from '../../services/organizationService';
 import { extractApiError } from '../../services/api';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
@@ -12,6 +13,14 @@ export default function RegisterPage() {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
+  const [organizations, setOrganizations] = useState([]);
+
+  useEffect(() => {
+    organizationService
+      .listPublic()
+      .then((items) => setOrganizations(items || []))
+      .catch(() => {});
+  }, []);
 
   const {
     register,
@@ -30,6 +39,7 @@ export default function RegisterPage() {
         email: values.email,
         mobile: values.mobile,
         password: values.password,
+        organizationId: values.organizationId || undefined,
       });
       addToast({
         type: 'success',
@@ -84,6 +94,22 @@ export default function RegisterPage() {
             },
           })}
         />
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+            Organization
+          </label>
+          <select
+            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            {...register('organizationId')}
+          >
+            <option value="">Select your organization (optional)</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name} ({org.code})
+              </option>
+            ))}
+          </select>
+        </div>
         <Input
           label="Password"
           type="password"

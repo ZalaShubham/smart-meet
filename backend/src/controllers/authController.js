@@ -1,4 +1,6 @@
 const User = require('../models/User');
+const Organization = require('../models/Organization');
+const Member = require('../models/Member');
 const AuditLog = require('../models/AuditLog');
 const env = require('../config/env');
 const { ROLES, getEffectivePermissions } = require('../config/roles');
@@ -103,8 +105,41 @@ const bootstrapSuperAdmin = asyncHandler(async (req, res) => {
   });
 });
 
+async function linkOrCreateMemberForOrg(user, organizationId) {
+  if (!organizationId) return null;
+  const org = await Organization.findOne({ _id: organizationId, isActive: true }).lean();
+  if (!org) {
+    throw new AppError('Selected organization not found or inactive', 404, 'ORG_NOT_FOUND');
+  }
+
+  let member = await Member.findOne({
+    organizationId,
+    $or: [{ userId: user._id }, { mobile: user.mobile }, { email: user.email }],
+  });
+
+  if (member) {
+    if (!member.userId) {
+      member.userId = user._id;
+      await member.save();
+    }
+    return member;
+  }
+
+  const generatedId = `MEM-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 90)}`;
+  member = await Member.create({
+    memberId: generatedId,
+    fullName: user.name,
+    email: user.email,
+    mobile: user.mobile,
+    organizationId,
+    userId: user._id,
+    status: 'active',
+  });
+  return member;
+}
+
 const register = asyncHandler(async (req, res) => {
-  const { name, email, mobile, password } = req.body;
+  const { name, email, mobile, password, organizationId } = req.body;
 
   const existing = await User.findOne({
     $or: [{ email }, { mobile }],
@@ -117,18 +152,30 @@ const register = asyncHandler(async (req, res) => {
     ]);
   }
 
+  if (organizationId) {
+    const orgExists = await Organization.findOne({ _id: organizationId, isActive: true }).lean();
+    if (!orgExists) {
+      throw new AppError('Selected organization not found or inactive', 404, 'ORG_NOT_FOUND');
+    }
+  }
+
   const user = new User({
     name,
     email,
     mobile,
     password,
     role: ROLES.MEMBER,
+    organizationId: organizationId || null,
     isActive: true,
     lastLoginAt: new Date(),
   });
 
   attachRefreshSession(res, user, req);
   await user.save();
+
+  if (organizationId) {
+    await linkOrCreateMemberForOrg(user, organizationId);
+  }
 
   const accessToken = signAccessToken(user);
 
@@ -487,6 +534,32 @@ const resetPassword = asyncHandler(async (req, res) => {
   });
 });
 
+const selectMyOrganization = asyncHandler(async (req, res) => {
+  const { organizationId } = req.body;
+  const user = await User.findById(req.user._id);
+  const member = await linkOrCreateMemberForOrg(user, organizationId);
+
+  user.organizationId = organizationId;
+  await user.save();
+
+  await recordAudit({
+    actorId: user._id,
+    action: 'MEMBER_ORGANIZATION_SELECTED',
+    entityType: 'User',
+    entityId: user._id,
+    after: { organizationId, memberId: member?.memberId },
+    req,
+  });
+
+  return sendSuccess(res, {
+    message: 'Organization updated successfully',
+    data: {
+      user: formatAuthUser(user),
+      member: member ? { id: member._id, memberId: member.memberId, organizationId } : null,
+    },
+  });
+});
+
 module.exports = {
   getBootstrapStatus,
   bootstrapSuperAdmin,
@@ -497,6 +570,7 @@ module.exports = {
   logoutAll,
   getMe,
   updateMe,
+  selectMyOrganization,
   changePassword,
   forgotPassword,
   resetPassword,

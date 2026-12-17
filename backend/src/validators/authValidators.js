@@ -17,6 +17,15 @@ const registerSchema = z.object({
     .trim()
     .regex(mobileRegex, 'Mobile number must be 10 to 15 digits (optional + prefix)'),
   password: passwordSchema,
+  organizationId: z
+    .string()
+    .regex(/^[a-fA-F0-9]{24}$/, 'Invalid organization ID')
+    .optional()
+    .or(z.literal('')),
+});
+
+const selectOrganizationSchema = z.object({
+  organizationId: z.string().regex(/^[a-fA-F0-9]{24}$/, 'Valid organization is required'),
 });
 
 const bootstrapAdminSchema = registerSchema;
@@ -55,6 +64,7 @@ const resetPasswordSchema = z.object({
 
 module.exports = {
   registerSchema,
+  selectOrganizationSchema,
   bootstrapAdminSchema,
   loginSchema,
   updateProfileSchema,

@@ -1,6 +1,10 @@
 import api from './api';
 
 export const organizationService = {
+  async listPublic() {
+    const { data } = await api.get('/organizations/public');
+    return data.data.items;
+  },
   async list(params) {
     const { data } = await api.get('/organizations', { params });
     return { items: data.data.items, meta: data.meta };

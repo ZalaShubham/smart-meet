@@ -12,6 +12,9 @@ const {
 
 const router = express.Router();
 
+// Public list of active organizations for member registration & selection
+router.get('/public', organizationController.listPublicOrganizations);
+
 router.use(protect);
 
 router.get(

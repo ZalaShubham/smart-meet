@@ -5,6 +5,7 @@ const validate = require('../middleware/validateMiddleware');
 const { authRateLimiter } = require('../middleware/rateLimitMiddleware');
 const {
   registerSchema,
+  selectOrganizationSchema,
   bootstrapAdminSchema,
   loginSchema,
   updateProfileSchema,
@@ -27,6 +28,7 @@ router.post('/reset-password', authRateLimiter, validate(resetPasswordSchema), a
 
 router.get('/me', protect, authController.getMe);
 router.patch('/me', protect, validate(updateProfileSchema), authController.updateMe);
+router.post('/select-organization', protect, validate(selectOrganizationSchema), authController.selectMyOrganization);
 router.patch('/change-password', protect, validate(changePasswordSchema), authController.changePassword);
 router.post('/logout-all', protect, authController.logoutAll);
 

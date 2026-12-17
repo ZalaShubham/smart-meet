@@ -37,6 +37,10 @@ export const authService = {
     const { data } = await api.patch('/auth/me', payload);
     return data.data.user;
   },
+  async selectOrganization(organizationId) {
+    const { data } = await api.post('/auth/select-organization', { organizationId });
+    return data.data;
+  },
   async changePassword(payload) {
     const { data } = await api.patch('/auth/change-password', payload);
     return data.data;

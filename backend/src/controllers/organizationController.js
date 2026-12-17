@@ -9,6 +9,19 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const listPublicOrganizations = asyncHandler(async (_req, res) => {
+  const orgs = await Organization.find({ isActive: true })
+    .select('name code type')
+    .sort({ name: 1 })
+    .limit(200)
+    .lean();
+
+  return sendSuccess(res, {
+    message: 'Active organizations retrieved',
+    data: { items: orgs.map((o) => ({ ...o, id: o._id })) },
+  });
+});
+
 const listOrganizations = asyncHandler(async (req, res) => {
   const { page, limit, search, status } = req.query;
 
@@ -137,6 +150,7 @@ const updateOrganization = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  listPublicOrganizations,
   listOrganizations,
   createOrganization,
   updateOrganization,
