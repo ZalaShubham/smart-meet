@@ -88,27 +88,47 @@ export default function MobileCheckInPage() {
     };
   }, [token]);
 
+  const extractTokenValue = (rawInput) => {
+    const trimmed = String(rawInput || '').trim();
+    if (!trimmed) return '';
+    try {
+      const url = new URL(trimmed);
+      return url.searchParams.get('token') || trimmed;
+    } catch {
+      return trimmed;
+    }
+  };
+
   const startQrScanner = async () => {
     setScanningQr(true);
     setTokenError('');
     try {
       const scanner = new Html5Qrcode('qr-reader-region');
       qrScannerRef.current = scanner;
-      await scanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
-        (decodedText) => {
-          try {
-            const url = new URL(decodedText);
-            const t = url.searchParams.get('token');
-            setToken(t || decodedText);
-          } catch {
-            setToken(decodedText);
-          }
-          scanner.stop().catch(() => {});
-          setScanningQr(false);
+      const onDecode = (decodedText) => {
+        setToken(extractTokenValue(decodedText));
+        scanner.stop().catch(() => {});
+        setScanningQr(false);
+      };
+
+      try {
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          onDecode
+        );
+      } catch {
+        // Fallback for laptops/devices without a rear camera
+        const cameras = await Html5Qrcode.getCameras();
+        if (!cameras || cameras.length === 0) {
+          throw new Error('No camera found on this device');
         }
-      );
+        await scanner.start(
+          cameras[0].id,
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          onDecode
+        );
+      }
     } catch (err) {
       setScanningQr(false);
       setTokenError(err?.message || 'Unable to access camera for QR scanning');
@@ -270,9 +290,9 @@ export default function MobileCheckInPage() {
               </Button>
             )}
             <Input
-              label="Or enter QR token manually"
-              placeholder="Paste QR token..."
-              onChange={(e) => setToken(e.target.value.trim())}
+              label="Or paste check-in link / QR token manually"
+              placeholder="Paste check-in link or QR token..."
+              onChange={(e) => setToken(extractTokenValue(e.target.value))}
             />
           </div>
         )}
