@@ -49,6 +49,10 @@ const startOrRotateQR = asyncHandler(async (req, res) => {
     Math.max(30, Number(req.body.validitySeconds) || 120)
   );
   const oneTimeUse = Boolean(req.body.oneTimeUse);
+  const enforceLocation = req.body.enforceLocation;
+  const lat = req.body.lat;
+  const lng = req.body.lng;
+  const radiusMeters = req.body.radiusMeters;
 
   const meeting = await Meeting.findById(meetingId);
   if (!meeting) {
@@ -60,6 +64,27 @@ const startOrRotateQR = asyncHandler(async (req, res) => {
       400,
       'INVALID_MEETING_STATUS'
     );
+  }
+
+  if (enforceLocation === true) {
+    const parsedLat = Number(lat);
+    const parsedLng = Number(lng);
+    const parsedRadius = Math.min(10000, Math.max(20, Number(radiusMeters) || 250));
+    if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+      throw new AppError(
+        'Valid venue latitude and longitude are required when GPS geofencing is enabled',
+        400,
+        'VENUE_COORDINATES_REQUIRED'
+      );
+    }
+    meeting.requireLocationSignal = true;
+    meeting.venueCoordinates = {
+      lat: parsedLat,
+      lng: parsedLng,
+      radiusMeters: parsedRadius,
+    };
+  } else if (enforceLocation === false) {
+    meeting.requireLocationSignal = false;
   }
 
   // Revoke any previously active QR tokens for this meeting
@@ -194,6 +219,7 @@ const verifyQRToken = asyncHandler(async (req, res) => {
         startTime: meeting.startTime,
         endTime: meeting.endTime,
         requireLocationSignal: meeting.requireLocationSignal,
+        radiusMeters: meeting.venueCoordinates?.radiusMeters || 250,
         organizationName: meeting.organizationId?.name || '',
       },
       expiresAt: qrDoc.expiresAt,
@@ -309,33 +335,61 @@ const submitCheckIn = asyncHandler(async (req, res) => {
   const graceDeadline = new Date(startDt.getTime() + (meeting.gracePeriodMinutes || 0) * 60000);
   const isLate = !Number.isNaN(startDt.getTime()) && now > graceDeadline;
 
-  // Optional GPS risk signal
+  // GPS Geofence / Risk Signal Verification
   const gpsSignal = { lat: null, lng: null, distanceMeters: null, withinVenue: null };
   let suspiciousFlag = false;
   let suspiciousReason = '';
 
-  if (lat !== undefined && lng !== undefined && lat !== '' && lng !== '') {
-    const parsedLat = Number(lat);
-    const parsedLng = Number(lng);
-    if (Number.isFinite(parsedLat) && Number.isFinite(parsedLng)) {
-      gpsSignal.lat = parsedLat;
-      gpsSignal.lng = parsedLng;
-      if (
-        meeting.venueCoordinates?.lat !== null &&
-        meeting.venueCoordinates?.lng !== null
-      ) {
-        const dist = haversineMeters(
-          parsedLat,
-          parsedLng,
-          meeting.venueCoordinates.lat,
-          meeting.venueCoordinates.lng
-        );
-        gpsSignal.distanceMeters = dist;
-        gpsSignal.withinVenue = dist <= (meeting.venueCoordinates.radiusMeters || 250);
-        if (!gpsSignal.withinVenue) {
-          suspiciousFlag = true;
-          suspiciousReason = `Location signal ${dist}m from venue`;
+  const hasValidVenueCoords =
+    meeting.venueCoordinates?.lat !== null &&
+    meeting.venueCoordinates?.lat !== undefined &&
+    meeting.venueCoordinates?.lng !== null &&
+    meeting.venueCoordinates?.lng !== undefined;
+
+  const parsedLat = lat !== undefined && lat !== '' ? Number(lat) : NaN;
+  const parsedLng = lng !== undefined && lng !== '' ? Number(lng) : NaN;
+  const hasUserCoords = Number.isFinite(parsedLat) && Number.isFinite(parsedLng);
+
+  if (meeting.requireLocationSignal && hasValidVenueCoords && !hasUserCoords) {
+    throw new AppError(
+      'GPS location is required for this meeting. Please enable location access and try again.',
+      400,
+      'LOCATION_REQUIRED'
+    );
+  }
+
+  if (hasUserCoords) {
+    gpsSignal.lat = parsedLat;
+    gpsSignal.lng = parsedLng;
+    if (hasValidVenueCoords) {
+      const dist = haversineMeters(
+        parsedLat,
+        parsedLng,
+        meeting.venueCoordinates.lat,
+        meeting.venueCoordinates.lng
+      );
+      const allowedRadius = meeting.venueCoordinates.radiusMeters || 250;
+      gpsSignal.distanceMeters = dist;
+      gpsSignal.withinVenue = dist <= allowedRadius;
+
+      if (!gpsSignal.withinVenue) {
+        if (meeting.requireLocationSignal) {
+          await recordAudit({
+            action: 'QR_OUT_OF_RANGE_BLOCKED',
+            entityType: 'Meeting',
+            entityId: meeting._id,
+            reason: `Member ${member.memberId} attempted check-in ${dist}m from venue (limit ${allowedRadius}m)`,
+            after: { memberId: member.memberId, distanceMeters: dist, allowedRadius },
+            req,
+          });
+          throw new AppError(
+            `Out of range: You are ${dist}m away from the meeting venue (allowed border radius: ${allowedRadius}m).`,
+            403,
+            'OUT_OF_RANGE'
+          );
         }
+        suspiciousFlag = true;
+        suspiciousReason = `Location signal ${dist}m from venue`;
       }
     }
   }

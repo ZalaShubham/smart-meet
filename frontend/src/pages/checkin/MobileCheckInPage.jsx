@@ -30,6 +30,26 @@ export default function MobileCheckInPage() {
   const [consentGiven, setConsentGiven] = useState(false);
   const [gpsConsent, setGpsConsent] = useState(false);
   const [coords, setCoords] = useState(null);
+  const [gpsError, setGpsError] = useState('');
+
+  const requestGpsPosition = () => {
+    if (!navigator.geolocation) {
+      setGpsError('Geolocation is not supported by this browser.');
+      return;
+    }
+    setGpsError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setGpsConsent(true);
+      },
+      (err) => {
+        setCoords(null);
+        setGpsError(err?.message || 'Unable to retrieve GPS location. Please allow location access.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -71,7 +91,12 @@ export default function MobileCheckInPage() {
     attendanceService
       .verifyQR(token)
       .then((res) => {
-        if (active) setMeetingInfo(res.meeting);
+        if (active) {
+          setMeetingInfo(res.meeting);
+          if (res.meeting?.requireLocationSignal) {
+            requestGpsPosition();
+          }
+        }
       })
       .catch((err) => {
         if (active) {
@@ -213,6 +238,10 @@ export default function MobileCheckInPage() {
     }
     if (!consentGiven) {
       setSubmitError('Please confirm consent to submit your attendance selfie.');
+      return;
+    }
+    if (meetingInfo?.requireLocationSignal && !coords) {
+      setSubmitError('GPS location is required for this meeting. Click "Refresh GPS Location" and allow access.');
       return;
     }
 
@@ -408,15 +437,35 @@ export default function MobileCheckInPage() {
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={gpsConsent}
+                  checked={gpsConsent || Boolean(meetingInfo.requireLocationSignal)}
+                  disabled={Boolean(meetingInfo.requireLocationSignal)}
                   onChange={(e) => handleGpsToggle(e.target.checked)}
                   className="mt-0.5"
                 />
-                <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                  <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  Optional: Share approximate venue location signal
+                <span className="flex-1 text-slate-500 dark:text-slate-400">
+                  <span className="flex items-center gap-1 font-medium text-slate-700 dark:text-slate-200">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-600" />
+                    {meetingInfo.requireLocationSignal
+                      ? `Required: Venue GPS Border (${meetingInfo.radiusMeters || 250}m radius)`
+                      : 'Optional: Share approximate venue location signal'}
+                  </span>
+                  {coords && (
+                    <span className="mt-0.5 block text-[11px] text-emerald-600 dark:text-emerald-400">
+                      GPS ready ({coords.lat.toFixed(5)}, {coords.lng.toFixed(5)})
+                    </span>
+                  )}
+                  {gpsError && (
+                    <span className="mt-0.5 block text-[11px] text-rose-600">{gpsError}</span>
+                  )}
                 </span>
               </label>
+
+              {meetingInfo.requireLocationSignal && !coords && (
+                <Button type="button" size="sm" variant="secondary" onClick={requestGpsPosition}>
+                  <MapPin className="h-3.5 w-3.5" />
+                  Refresh GPS Location
+                </Button>
+              )}
             </div>
 
             {submitError && (

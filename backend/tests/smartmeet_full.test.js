@@ -254,4 +254,59 @@ describe('SmartMeet Phases 3–10 — Meetings, QR, Selfie, Absent Detection, Re
     expect(auditRes.status).toBe(200);
     expect(auditRes.body.data.items.length).toBeGreaterThan(0);
   });
+
+  it('enforces GPS border radius: blocks out-of-range check-ins (403) and allows nearby check-ins (201)', async () => {
+    const { token, org, members } = await bootstrapOrgAndMembers();
+
+    const meetRes = await request(app)
+      .post('/api/v1/meetings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        organizationId: org.id,
+        title: 'Geofenced Meeting',
+        meetingDate: new Date().toISOString(),
+        startTime: '10:00',
+        endTime: '12:00',
+        venue: 'City Hall',
+        invitedMemberIds: members.map((m) => m.id),
+      });
+    const meeting = meetRes.body.data.meeting;
+
+    // Start QR with GPS border radius of 200m around (23.0225, 72.5714)
+    const qrRes = await request(app)
+      .post(`/api/v1/attendance/meeting/${meeting.id}/qr/start`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        validitySeconds: 180,
+        enforceLocation: true,
+        lat: 23.0225,
+        lng: 72.5714,
+        radiusMeters: 200,
+      });
+    expect(qrRes.status).toBe(201);
+    const rawToken = new URL(qrRes.body.data.checkInUrl).searchParams.get('token');
+
+    // Out of range (~2km away) -> 403 OUT_OF_RANGE
+    const outOfRangeRes = await request(app)
+      .post('/api/v1/attendance/check-in')
+      .field('token', rawToken)
+      .field('identifier', 'MEM001')
+      .field('consentGiven', 'true')
+      .field('lat', '23.0400')
+      .field('lng', '72.5714')
+      .attach('selfie', TINY_PNG, { filename: 'selfie.png', contentType: 'image/png' });
+    expect(outOfRangeRes.status).toBe(403);
+    expect(outOfRangeRes.body.code).toBe('OUT_OF_RANGE');
+
+    // Within range (~50m away) -> 201 Created
+    const withinRangeRes = await request(app)
+      .post('/api/v1/attendance/check-in')
+      .field('token', rawToken)
+      .field('identifier', 'MEM001')
+      .field('consentGiven', 'true')
+      .field('lat', '23.0228')
+      .field('lng', '72.5714')
+      .attach('selfie', TINY_PNG, { filename: 'selfie.png', contentType: 'image/png' });
+    expect(withinRangeRes.status).toBe(201);
+  });
 });
