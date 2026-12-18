@@ -237,12 +237,16 @@ const getMyAttendanceHistory = asyncHandler(async (req, res) => {
     .sort({ createdAt: -1 })
     .lean();
 
+  const validRecords = records
+    .filter((r) => Boolean(r.meetingId))
+    .map((r) => ({ ...r, id: r._id }));
+
   return sendSuccess(res, {
     message: 'Personal attendance history retrieved',
     data: {
       member: { ...member, id: member._id },
       summary,
-      records: records.map((r) => ({ ...r, id: r._id })),
+      records: validRecords,
     },
   });
 });

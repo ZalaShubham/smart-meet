@@ -36,15 +36,17 @@ const exportReport = asyncHandler(async (req, res) => {
       { header: 'Consecutive Absences', key: 'consecutive', width: 20 },
       { header: 'Reasons', key: 'reasons', width: 32 },
     ];
-    rows = items.map((s) => ({
-      memberId: s.memberId?.memberId || '',
-      fullName: s.memberId?.fullName || '',
-      mobile: s.memberId?.mobile || '',
-      organization: s.organizationId?.name || '',
-      percentage: `${s.attendancePercentage}%`,
-      consecutive: s.consecutiveAbsences,
-      reasons: (s.repeatAbsenteeReasons || []).join('; '),
-    }));
+    rows = items
+      .filter((s) => s.memberId)
+      .map((s) => ({
+        memberId: s.memberId?.memberId || '',
+        fullName: s.memberId?.fullName || '',
+        mobile: s.memberId?.mobile || '',
+        organization: s.organizationId?.name || '',
+        percentage: `${s.attendancePercentage}%`,
+        consecutive: s.consecutiveAbsences,
+        reasons: (s.repeatAbsenteeReasons || []).join('; '),
+      }));
   } else if (type === 'organization_summary') {
     title = 'Overall Organization Attendance Summary';
     const filter = {};
@@ -64,16 +66,18 @@ const exportReport = asyncHandler(async (req, res) => {
       { header: 'Attendance %', key: 'percentage', width: 14 },
       { header: 'Category', key: 'category', width: 18 },
     ];
-    rows = items.map((s) => ({
-      memberId: s.memberId?.memberId || '',
-      fullName: s.memberId?.fullName || '',
-      organization: s.organizationId?.name || '',
-      eligible: s.eligibleMeetingsInvited,
-      attended: s.totalAttended,
-      absences: s.totalAbsences,
-      percentage: `${s.attendancePercentage}%`,
-      category: s.category,
-    }));
+    rows = items
+      .filter((s) => s.memberId)
+      .map((s) => ({
+        memberId: s.memberId?.memberId || '',
+        fullName: s.memberId?.fullName || '',
+        organization: s.organizationId?.name || '',
+        eligible: s.eligibleMeetingsInvited,
+        attended: s.totalAttended,
+        absences: s.totalAbsences,
+        percentage: `${s.attendancePercentage}%`,
+        category: s.category,
+      }));
   } else {
     const isAbsentOnly = type === 'absent';
     title = isAbsentOnly ? 'Absent Members Report' : 'Meeting Attendance Report';
@@ -103,15 +107,17 @@ const exportReport = asyncHandler(async (req, res) => {
       { header: 'Method', key: 'method', width: 18 },
       { header: 'Check-In Time', key: 'checkInTime', width: 22 },
     ];
-    rows = items.map((a) => ({
-      meeting: a.meetingId?.title || '',
-      memberId: a.memberId?.memberId || (a.attendeeType === 'guest' ? 'GUEST' : ''),
-      name: a.memberId?.fullName || a.guestName || '',
-      mobile: a.memberId?.mobile || a.guestMobile || '',
-      status: a.status,
-      method: a.verificationMethod,
-      checkInTime: a.checkInTime ? new Date(a.checkInTime).toISOString() : '',
-    }));
+    rows = items
+      .filter((a) => a.meetingId && (a.memberId || a.attendeeType === 'guest'))
+      .map((a) => ({
+        meeting: a.meetingId?.title || '',
+        memberId: a.memberId?.memberId || (a.attendeeType === 'guest' ? 'GUEST' : ''),
+        name: a.memberId?.fullName || a.guestName || '',
+        mobile: a.memberId?.mobile || a.guestMobile || '',
+        status: a.status,
+        method: a.verificationMethod,
+        checkInTime: a.checkInTime ? new Date(a.checkInTime).toISOString() : '',
+      }));
   }
 
   await recordAudit({

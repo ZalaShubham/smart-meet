@@ -325,4 +325,65 @@ describe('SmartMeet Phases 3–10 — Meetings, QR, Selfie, Absent Detection, Re
       .attach('selfie', TINY_PNG, { filename: 'selfie.png', contentType: 'image/png' });
     expect(withinRangeRes.status).toBe(201);
   });
+
+  it('locks manual attendance after meeting completion and cleans up attendance on meeting delete', async () => {
+    const { token, org, members } = await bootstrapOrgAndMembers();
+
+    const meetRes = await request(app)
+      .post('/api/v1/meetings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        organizationId: org.id,
+        title: 'Completion & Cleanup Meeting',
+        meetingDate: new Date().toISOString(),
+        startTime: '10:00',
+        endTime: '12:00',
+        venue: 'Room A',
+        invitedMemberIds: members.map((m) => m.id),
+      });
+    const meeting = meetRes.body.data.meeting;
+
+    // Manual mark works while scheduled/active
+    const markRes = await request(app)
+      .post('/api/v1/attendance/manual')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        meetingId: meeting.id,
+        memberId: members[0].id,
+        status: 'present',
+        reason: 'Present in room',
+      });
+    expect(markRes.status).toBe(200);
+
+    // Complete meeting
+    const completeRes = await request(app)
+      .post(`/api/v1/meetings/${meeting.id}/complete`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(completeRes.status).toBe(200);
+
+    // Manual mark must be blocked after completion
+    const lockedRes = await request(app)
+      .post('/api/v1/attendance/manual')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        meetingId: meeting.id,
+        memberId: members[1].id,
+        status: 'present',
+        reason: 'Late manual attempt',
+      });
+    expect(lockedRes.status).toBe(400);
+    expect(lockedRes.body.code).toBe('MEETING_CLOSED');
+
+    // Delete meeting -> present/absent lists must not contain orphaned rows
+    const delRes = await request(app)
+      .delete(`/api/v1/meetings/${meeting.id}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(delRes.status).toBe(200);
+
+    const presentRes = await request(app)
+      .get('/api/v1/analytics/present')
+      .set('Authorization', `Bearer ${token}`);
+    expect(presentRes.status).toBe(200);
+    expect(presentRes.body.data.items.length).toBe(0);
+  });
 });
