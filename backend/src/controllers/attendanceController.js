@@ -791,6 +791,13 @@ const manualMarkAttendance = asyncHandler(async (req, res) => {
   if (!meeting) {
     throw new AppError('Meeting not found', 404, 'MEETING_NOT_FOUND');
   }
+  if (meeting.status === 'completed' || meeting.status === 'cancelled') {
+    throw new AppError(
+      `Manual attendance is locked because this meeting is ${meeting.status}`,
+      400,
+      'MEETING_CLOSED'
+    );
+  }
 
   const member = await Member.findById(memberId).lean();
   if (!member) {

@@ -112,8 +112,20 @@ export default function LiveAttendancePage() {
     }
   };
 
+  const selectedMeeting = meetings.find((m) => m.id === selectedMeetingId);
+  const isMeetingClosed =
+    selectedMeeting?.status === 'completed' || selectedMeeting?.status === 'cancelled';
+
   const openManualModal = async () => {
-    const meeting = meetings.find((m) => m.id === selectedMeetingId);
+    if (isMeetingClosed) {
+      addToast({
+        type: 'warning',
+        title: 'Meeting closed',
+        message: `Manual attendance cannot be added after a meeting is ${selectedMeeting.status}.`,
+      });
+      return;
+    }
+    const meeting = selectedMeeting;
     if (meeting?.organizationId?._id || meeting?.organizationId) {
       const orgId = meeting.organizationId._id || meeting.organizationId;
       const res = await memberService.list({ organizationId: orgId, limit: 100 });
@@ -167,7 +179,7 @@ export default function LiveAttendancePage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={selectedMeetingId}
             onChange={(e) => setSelectedMeetingId(e.target.value)}
@@ -175,14 +187,20 @@ export default function LiveAttendancePage() {
           >
             {meetings.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.title}
+                {m.title} ({m.status})
               </option>
             ))}
           </select>
-          <Button onClick={openManualModal} disabled={!selectedMeetingId}>
-            <UserCheck className="h-4 w-4" />
-            Manual Attendance
-          </Button>
+          {isMeetingClosed ? (
+            <Badge tone="amber">
+              Meeting {selectedMeeting.status} — Manual Add Locked
+            </Badge>
+          ) : (
+            <Button onClick={openManualModal} disabled={!selectedMeetingId}>
+              <UserCheck className="h-4 w-4" />
+              Manual Attendance
+            </Button>
+          )}
         </div>
       </div>
 
