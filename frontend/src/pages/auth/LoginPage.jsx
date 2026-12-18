@@ -168,7 +168,7 @@ export default function LoginPage() {
         Organization admins and coordinators, please use the{' '}
         <Link
           to="/organization/login"
-          className="font-medium text-emerald-600 underline underline-offset-2 hover:text-emerald-700 dark:text-emerald-400"
+          className="font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700 dark:text-brand-400"
         >
           organization portal
         </Link>
@@ -211,17 +211,13 @@ export default function LoginPage() {
         <div className="flex items-center justify-end">
           <Link
             to="/forgot-password"
-            className="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+            className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
           >
             Forgot password?
           </Link>
         </div>
 
-        <Button
-          type="submit"
-          loading={submitting}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500"
-        >
+        <Button type="submit" loading={submitting} className="w-full">
           Sign in
         </Button>
       </form>

@@ -65,7 +65,7 @@ export default function RegisterPage() {
         Organization admins and coordinators, please use the{' '}
         <Link
           to="/organization/register"
-          className="font-medium text-emerald-600 underline underline-offset-2 hover:text-emerald-700 dark:text-emerald-400"
+          className="font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700 dark:text-brand-400"
         >
           organization portal
         </Link>
@@ -156,11 +156,7 @@ export default function RegisterPage() {
           })}
         />
 
-        <Button
-          type="submit"
-          loading={submitting}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500"
-        >
+        <Button type="submit" loading={submitting} className="w-full">
           Create account
         </Button>
       </form>

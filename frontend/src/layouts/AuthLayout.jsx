@@ -26,7 +26,7 @@ export default function AuthLayout() {
             <div className="inline-flex items-center gap-2.5">
               <div
                 className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-sm ${
-                  isOrgPortal ? 'bg-slate-900 dark:bg-brand-600' : 'bg-emerald-600'
+                  isOrgPortal ? 'bg-slate-900 dark:bg-brand-600' : 'bg-brand-600'
                 }`}
               >
                 {isOrgPortal ? <Building2 className="h-5 w-5" /> : <QrCode className="h-5 w-5" />}
