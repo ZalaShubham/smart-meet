@@ -126,6 +126,8 @@ const createMeeting = asyncHandler(async (req, res) => {
     gracePeriodMinutes = 15,
     qrValiditySeconds = 120,
     status = 'scheduled',
+    requireFaceVerification = false,
+    requireLiveness = false,
     requireLocationSignal = false,
     venueCoordinates = null,
     invitationTemplate,
@@ -162,6 +164,8 @@ const createMeeting = asyncHandler(async (req, res) => {
     gracePeriodMinutes,
     qrValiditySeconds,
     status,
+    requireFaceVerification,
+    requireLiveness,
     requireLocationSignal,
     venueCoordinates: venueCoordinates || undefined,
     invitationTemplate: invitationTemplate || undefined,
@@ -221,7 +225,7 @@ const updateMeeting = asyncHandler(async (req, res) => {
     status: meeting.status,
   };
 
-  const allowedFields = [
+  allowedFields = [
     'title',
     'description',
     'meetingDate',
@@ -235,6 +239,8 @@ const updateMeeting = asyncHandler(async (req, res) => {
     'gracePeriodMinutes',
     'qrValiditySeconds',
     'status',
+    'requireFaceVerification',
+    'requireLiveness',
     'requireLocationSignal',
     'venueCoordinates',
     'invitationTemplate',

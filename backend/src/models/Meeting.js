@@ -82,6 +82,14 @@ const meetingSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    requireFaceVerification: {
+      type: Boolean,
+      default: false,
+    },
+    requireLiveness: {
+      type: Boolean,
+      default: false,
+    },
     requireLocationSignal: {
       type: Boolean,
       default: false,

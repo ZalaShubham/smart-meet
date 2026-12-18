@@ -19,6 +19,8 @@ const consentRecordSchema = new mongoose.Schema(
         'gps_risk_signal',
         'whatsapp_notifications',
         'email_notifications',
+        'face_biometric_enrollment',
+        'face_verification',
       ],
       required: true,
     },

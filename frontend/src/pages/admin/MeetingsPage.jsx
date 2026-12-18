@@ -137,6 +137,8 @@ export default function MeetingsPage() {
       gracePeriodMinutes: 15,
       qrValiditySeconds: 120,
       status: 'scheduled',
+      requireFaceVerification: false,
+      requireLiveness: false,
     });
     setModalOpen(true);
   };
@@ -155,6 +157,8 @@ export default function MeetingsPage() {
       gracePeriodMinutes: m.gracePeriodMinutes,
       qrValiditySeconds: m.qrValiditySeconds,
       status: m.status,
+      requireFaceVerification: Boolean(m.requireFaceVerification),
+      requireLiveness: Boolean(m.requireLiveness),
     });
     setModalOpen(true);
   };
@@ -450,6 +454,16 @@ export default function MeetingsPage() {
               type="number"
               {...register('qrValiditySeconds', { valueAsNumber: true })}
             />
+          </div>
+          <div className="flex flex-wrap gap-4 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" {...register('requireFaceVerification')} />
+              Require 1:1 Face Verification
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" {...register('requireLiveness')} />
+              Require Liveness Challenge
+            </label>
           </div>
           <div className="flex justify-end gap-3 pt-2">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>

@@ -24,6 +24,7 @@ import MeetingHistoryPage from '../pages/admin/MeetingHistoryPage';
 import InvitationsPage from '../pages/admin/InvitationsPage';
 import QRAttendancePage from '../pages/admin/QRAttendancePage';
 import LiveAttendancePage from '../pages/admin/LiveAttendancePage';
+import FaceVerificationDashboardPage from '../pages/admin/FaceVerificationDashboardPage';
 import PresentMembersPage from '../pages/admin/PresentMembersPage';
 import AbsentMembersPage from '../pages/admin/AbsentMembersPage';
 import AttendanceHistoryPage from '../pages/admin/AttendanceHistoryPage';
@@ -35,6 +36,8 @@ import AuditLogsPage from '../pages/admin/AuditLogsPage';
 
 import MemberMeetingsPage from '../pages/member/MemberMeetingsPage';
 import MemberHistoryPage from '../pages/member/MemberHistoryPage';
+import FaceEnrollmentPage from '../pages/member/FaceEnrollmentPage';
+import FaceVerificationPage from '../pages/member/FaceVerificationPage';
 import ProfileSettingsPage from '../pages/shared/ProfileSettingsPage';
 
 function HomeRedirect() {
@@ -79,6 +82,7 @@ export default function AppRoutes() {
           <Route path="invitations" element={<InvitationsPage />} />
           <Route path="qr-attendance" element={<QRAttendancePage />} />
           <Route path="live-attendance" element={<LiveAttendancePage />} />
+          <Route path="face-verification" element={<FaceVerificationDashboardPage />} />
           <Route path="present-members" element={<PresentMembersPage />} />
           <Route path="absent-members" element={<AbsentMembersPage />} />
           <Route path="repeat-absentees" element={<RepeatAbsenteesPage />} />
@@ -101,6 +105,8 @@ export default function AppRoutes() {
         <Route path="/member" element={<DashboardLayout />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<MemberDashboardPage />} />
+          <Route path="face-enrollment" element={<FaceEnrollmentPage />} />
+          <Route path="face-verify" element={<FaceVerificationPage />} />
           <Route path="invitations" element={<MemberMeetingsPage />} />
           <Route path="meetings" element={<MemberMeetingsPage />} />
           <Route path="history" element={<MemberHistoryPage />} />

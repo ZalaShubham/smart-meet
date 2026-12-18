@@ -31,6 +31,7 @@ export default function MobileCheckInPage() {
   const [gpsConsent, setGpsConsent] = useState(false);
   const [coords, setCoords] = useState(null);
   const [gpsError, setGpsError] = useState('');
+  const [biometricDeclined, setBiometricDeclined] = useState(false);
 
   const requestGpsPosition = () => {
     if (!navigator.geolocation) {
@@ -252,6 +253,9 @@ export default function MobileCheckInPage() {
       fd.append('identifier', identifier.trim());
       fd.append('consentGiven', 'true');
       fd.append('selfie', selfieBlob, 'selfie.jpg');
+      if (biometricDeclined) {
+        fd.append('biometricDeclined', 'true');
+      }
       if (gpsConsent && coords) {
         fd.append('lat', String(coords.lat));
         fd.append('lng', String(coords.lng));
@@ -280,9 +284,13 @@ export default function MobileCheckInPage() {
             Thank you, <strong>{submittedResult.memberName}</strong> ({submittedResult.memberId}).
             Your check-in is now pending admin verification.
           </p>
-          <div className="mt-4 flex justify-center gap-2">
-            <Badge tone="amber">{submittedResult.status}</Badge>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Badge tone={submittedResult.status === 'present' || submittedResult.status === 'late' ? 'emerald' : 'amber'}>
+              {submittedResult.status}
+            </Badge>
             {submittedResult.isLate && <Badge tone="rose">Late Arrival</Badge>}
+            {submittedResult.faceResult && <Badge tone="brand">Face: {submittedResult.faceResult}</Badge>}
+            {submittedResult.livenessResult && <Badge tone="slate">Liveness: {submittedResult.livenessResult}</Badge>}
           </div>
         </div>
       </div>
@@ -433,6 +441,20 @@ export default function MobileCheckInPage() {
                   I consent to submitting this live selfie to the meeting administrator for attendance verification.
                 </span>
               </label>
+
+              {meetingInfo.requireFaceVerification && (
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={biometricDeclined}
+                    onChange={(e) => setBiometricDeclined(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span className="text-slate-600 dark:text-slate-400">
+                    Decline automated face recognition (route my check-in to admin-assisted manual review)
+                  </span>
+                </label>
+              )}
 
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input

@@ -20,6 +20,7 @@ import {
   Settings,
   Award,
   UserCircle,
+  ScanFace,
   Shield,
   LogOut,
   Menu,
@@ -41,6 +42,7 @@ const ADMIN_NAV = [
   { label: 'Invitations', to: '/admin/invitations', icon: MailCheck },
   { label: 'QR Attendance', to: '/admin/qr-attendance', icon: QrCode },
   { label: 'Live Attendance', to: '/admin/live-attendance', icon: Activity },
+  { label: 'Face Verification', to: '/admin/face-verification', icon: ScanFace },
   { label: 'Present Members', to: '/admin/present-members', icon: UserCheck },
   { label: 'Absent Members', to: '/admin/absent-members', icon: UserX },
   { label: 'Repeat Absentees', to: '/admin/repeat-absentees', icon: AlertTriangle },
@@ -55,6 +57,8 @@ const ADMIN_NAV = [
 
 const MEMBER_NAV = [
   { label: 'Dashboard', to: '/member/dashboard', icon: LayoutDashboard },
+  { label: 'Face Enrollment', to: '/member/face-enrollment', icon: ScanFace },
+  { label: 'Face Verification', to: '/member/face-verify', icon: Shield },
   { label: 'My Invitations', to: '/member/invitations', icon: MailCheck },
   { label: 'Upcoming Meetings', to: '/member/meetings', icon: CalendarDays },
   { label: 'Attendance History', to: '/member/history', icon: History },

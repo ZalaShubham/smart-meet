@@ -22,6 +22,7 @@ SmartMeet is a full-stack **MERN** web application built for organizations, soci
 | :--- | :--- |
 | **Frontend** | React 18, Vite, Tailwind CSS, React Router DOM, Axios, React Hook Form, Recharts, Lucide React, Socket.IO Client, `html5-qrcode`, `@simplewebauthn/browser` |
 | **Backend** | Node.js, Express.js, MongoDB, Mongoose, JWT + HttpOnly Refresh Rotation, `bcrypt`, Socket.IO, `qrcode`, `exceljs`, `pdfkit`, `nodemailer`, `multer`, `zod`, `helmet`, `express-rate-limit`, `@simplewebauthn/server` |
+| **Face & Liveness** | `@vladmandic/human` (WASM/CPU backend on Node 22 + WebGL in browser), `@mediapipe/tasks-vision`, `jpeg-js`, `pngjs`, AES-256-GCM encrypted embeddings |
 | **Testing** | Jest, Supertest, `mongodb-memory-server` |
 
 ---
@@ -98,6 +99,7 @@ smart-meet/
 | **Analytics & Absenteeism** | `POST /analytics/meetings/:meetingId/detect-absent`, `GET /analytics/absent`, `GET /analytics/present`, `GET /analytics/summaries`, `POST /analytics/repeat-absentees/:memberId/follow-up`, `GET /analytics/dashboard`, `GET /analytics/my-history` | Admin / Member |
 | **Notifications** | `GET /notifications/config-status`, `GET /notifications`, `POST /notifications/send`, `POST /notifications/meetings/:meetingId/absent`, `POST /notifications/:id/retry`, `GET/POST /notifications/webhooks/whatsapp` | Admin / Webhook |
 | **Reports & Audit** | `GET /reports/export?type=...&format=xlsx\|pdf\|csv`, `GET /audit-logs` | Admin |
+| **Face & Liveness** | `GET /face/status`, `POST /face/enroll`, `POST /face/challenge`, `POST /face/liveness`, `POST /face/verify`, `DELETE /face/profile`, `GET /face/history`, `PATCH /face/history/:id/review` | Member / Admin |
 | **Passkeys** | `GET /passkeys`, `POST /passkeys/register/options`, `POST /passkeys/register/verify`, `POST /passkeys/auth/options`, `POST /passkeys/auth/verify` | Authenticated |
 
 ---

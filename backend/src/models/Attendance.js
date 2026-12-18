@@ -44,7 +44,14 @@ const attendanceSchema = new mongoose.Schema(
     },
     verificationMethod: {
       type: String,
-      enum: ['qr_selfie', 'qr_selfie_passkey', 'manual_admin', 'auto_absent'],
+      enum: [
+        'qr_selfie',
+        'qr_selfie_passkey',
+        'qr_face_liveness',
+        'qr_biometric_declined_manual',
+        'manual_admin',
+        'auto_absent',
+      ],
       default: 'qr_selfie',
     },
     selfieStorageKey: {

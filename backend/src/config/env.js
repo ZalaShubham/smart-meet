@@ -74,6 +74,24 @@ const env = {
     rpId: process.env.WEBAUTHN_RP_ID || 'localhost',
     origin: process.env.WEBAUTHN_ORIGIN || process.env.CLIENT_URL || 'http://localhost:5173',
   },
+  face: {
+    enabled: process.env.FACE_RECOGNITION_ENABLED !== 'false',
+    enrollmentEnabled: process.env.FACE_ENROLLMENT_ENABLED !== 'false',
+    livenessEnabled: process.env.FACE_LIVENESS_ENABLED !== 'false',
+    modelVersion: process.env.FACE_MODEL_VERSION || 'human-3.3.6-v1',
+    matchThreshold:
+      process.env.FACE_MATCH_THRESHOLD && process.env.FACE_MATCH_THRESHOLD.trim() !== ''
+        ? Number(process.env.FACE_MATCH_THRESHOLD)
+        : null,
+    encryptionKey: requireEnv(
+      'FACE_ENCRYPTION_KEY',
+      isTest
+        ? '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+        : 'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+    ),
+    challengeExpirySeconds: Number(process.env.FACE_CHALLENGE_EXPIRY_SECONDS) || 60,
+    maxAttempts: Number(process.env.FACE_MAX_ATTEMPTS) || 3,
+  },
 };
 
 module.exports = env;

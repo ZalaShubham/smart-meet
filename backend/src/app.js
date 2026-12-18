@@ -21,6 +21,7 @@ const notificationRoutes = require('./routes/notificationRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const auditRoutes = require('./routes/auditRoutes');
 const passkeyRoutes = require('./routes/passkeyRoutes');
+const faceRoutes = require('./routes/faceRoutes');
 
 const app = express();
 
@@ -70,6 +71,8 @@ app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/reports', reportRoutes);
 app.use('/api/v1/audit-logs', auditRoutes);
 app.use('/api/v1/passkeys', passkeyRoutes);
+app.use('/api/v1/face', faceRoutes);
+app.use('/api/face', faceRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -6,6 +6,12 @@ const GuestAttendee = require('../models/GuestAttendee');
 const QRToken = require('../models/QRToken');
 const Attendance = require('../models/Attendance');
 const ConsentRecord = require('../models/ConsentRecord');
+const FaceProfile = require('../models/FaceProfile');
+const FaceVerificationLog = require('../models/FaceVerificationLog');
+const LivenessChallenge = require('../models/LivenessChallenge');
+const { faceSettings } = require('../config/faceConfig');
+const { decryptEmbedding } = require('../services/biometricCryptoService');
+const faceRecognitionService = require('../services/faceRecognitionService');
 const env = require('../config/env');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
@@ -219,6 +225,8 @@ const verifyQRToken = asyncHandler(async (req, res) => {
         startTime: meeting.startTime,
         endTime: meeting.endTime,
         requireLocationSignal: meeting.requireLocationSignal,
+        requireFaceVerification: Boolean(meeting.requireFaceVerification),
+        requireLiveness: Boolean(meeting.requireLiveness),
         radiusMeters: meeting.venueCoordinates?.radiusMeters || 250,
         organizationName: meeting.organizationId?.name || '',
       },
@@ -236,6 +244,8 @@ const submitCheckIn = asyncHandler(async (req, res) => {
     lat,
     lng,
     passkeyVerified,
+    livenessSessionId,
+    biometricDeclined,
   } = req.body;
 
   if (!token || !identifier) {
@@ -420,26 +430,133 @@ const submitCheckIn = asyncHandler(async (req, res) => {
     });
   }
 
-  const attendance = await Attendance.create({
-    meetingId: meeting._id,
-    organizationId: meeting.organizationId,
-    memberId: member._id,
-    attendeeType: 'member',
-    status: 'pending_verification',
-    checkInTime: now,
-    isLate,
-    verificationMethod:
-      passkeyVerified === true || passkeyVerified === 'true'
-        ? 'qr_selfie_passkey'
-        : 'qr_selfie',
-    selfieStorageKey,
-    selfieMimeType: req.file.mimetype,
-    consentGiven: true,
-    gpsSignal,
-    suspiciousFlag,
-    suspiciousReason,
-    qrTokenId: qrDoc._id,
-  });
+  const declinedBiometrics = biometricDeclined === true || biometricDeclined === 'true';
+  const shouldRunFaceCheck =
+    faceSettings.enabled &&
+    !declinedBiometrics &&
+    (Boolean(meeting.requireFaceVerification) || Boolean(livenessSessionId));
+
+  let initialStatus = 'pending_verification';
+  let verificationMethod =
+    declinedBiometrics
+      ? 'qr_biometric_declined_manual'
+      : passkeyVerified === true || passkeyVerified === 'true'
+      ? 'qr_selfie_passkey'
+      : 'qr_selfie';
+
+  let faceCheckSummary = null;
+
+  if (shouldRunFaceCheck) {
+    verificationMethod = 'qr_face_liveness';
+    const profile = await FaceProfile.findOne({ memberId: member._id }).select('+encryptedEmbeddings');
+
+    let livenessResult = 'NOT_CHECKED';
+    if (livenessSessionId) {
+      const ch = await LivenessChallenge.findOne({ sessionId: livenessSessionId }).lean();
+      if (ch && ch.memberId.toString() === member._id.toString()) {
+        livenessResult = ch.livenessResult;
+      }
+    }
+
+    if (
+      !profile ||
+      profile.enrollmentStatus !== 'enrolled' ||
+      !profile.consentGiven ||
+      !profile.encryptedEmbeddings?.length
+    ) {
+      faceCheckSummary = {
+        faceResult: 'ENROLLMENT_REQUIRED',
+        livenessResult,
+        similarityScore: null,
+        thresholdUsed: faceSettings.matchThreshold,
+        antispoofScore: null,
+        humanLivenessScore: null,
+        processingTimeMs: 0,
+        reason: 'Member has no enrolled face profile; routed to manual verification',
+      };
+    } else {
+      const storedEmbeddings = profile.encryptedEmbeddings.map((item) => decryptEmbedding(item));
+      const match = await faceRecognitionService.verifyOneToOne({
+        imageBuffer: req.file.buffer,
+        mimeType: req.file.mimetype,
+        storedEmbeddings,
+        threshold: faceSettings.matchThreshold,
+      });
+
+      faceCheckSummary = {
+        ...match,
+        livenessResult,
+      };
+
+      const livenessOk = !meeting.requireLiveness || livenessResult === 'PASSED';
+      if (match.faceResult === 'VERIFIED' && livenessOk) {
+        initialStatus = isLate ? 'late' : 'present';
+        profile.lastVerifiedAt = new Date();
+        await profile.save();
+      } else if (match.faceResult !== 'VERIFIED') {
+        suspiciousFlag = true;
+        suspiciousReason = suspiciousReason
+          ? `${suspiciousReason}; Face: ${match.faceResult}`
+          : `Face verification: ${match.faceResult}`;
+      }
+    }
+  }
+
+  let attendance;
+  try {
+    attendance = await Attendance.create({
+      meetingId: meeting._id,
+      organizationId: meeting.organizationId,
+      memberId: member._id,
+      attendeeType: 'member',
+      status: initialStatus,
+      checkInTime: now,
+      isLate,
+      verificationMethod,
+      selfieStorageKey,
+      selfieMimeType: req.file.mimetype,
+      consentGiven: true,
+      gpsSignal,
+      suspiciousFlag,
+      suspiciousReason,
+      qrTokenId: qrDoc._id,
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      throw new AppError(
+        `Attendance has already been recorded for ${member.fullName}`,
+        409,
+        'DUPLICATE_ATTENDANCE'
+      );
+    }
+    throw err;
+  }
+
+  if (faceCheckSummary) {
+    await FaceVerificationLog.create({
+      memberId: member._id,
+      userId: member.userId || null,
+      organizationId: meeting.organizationId,
+      meetingId: meeting._id,
+      attendanceId: attendance._id,
+      faceResult: faceCheckSummary.faceResult,
+      livenessResult: faceCheckSummary.livenessResult,
+      similarityScore: faceCheckSummary.similarityScore,
+      thresholdUsed: faceCheckSummary.thresholdUsed,
+      antispoofScore: faceCheckSummary.antispoofScore,
+      humanLivenessScore: faceCheckSummary.humanLivenessScore,
+      processingTimeMs: faceCheckSummary.processingTimeMs,
+      reviewStatus:
+        initialStatus === 'present' || initialStatus === 'late'
+          ? 'auto_approved'
+          : 'pending_manual_review',
+      remarks: faceCheckSummary.reason,
+    });
+  }
+
+  if (initialStatus === 'present' || initialStatus === 'late') {
+    await recalculateMemberSummary(member._id, meeting.organizationId);
+  }
 
   // Mark token usage
   await QRToken.updateOne(
@@ -462,7 +579,10 @@ const submitCheckIn = asyncHandler(async (req, res) => {
 
   return sendSuccess(res, {
     statusCode: 201,
-    message: 'Attendance submitted and awaiting admin verification',
+    message:
+      initialStatus === 'present' || initialStatus === 'late'
+        ? 'Attendance verified and recorded automatically'
+        : 'Attendance submitted and awaiting admin verification',
     data: {
       attendance: {
         id: attendance._id,
@@ -471,6 +591,8 @@ const submitCheckIn = asyncHandler(async (req, res) => {
         isLate: attendance.isLate,
         memberName: member.fullName,
         memberId: member.memberId,
+        faceResult: faceCheckSummary?.faceResult || null,
+        livenessResult: faceCheckSummary?.livenessResult || null,
       },
     },
   });
