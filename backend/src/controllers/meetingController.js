@@ -301,6 +301,8 @@ const duplicateMeeting = asyncHandler(async (req, res) => {
     gracePeriodMinutes: source.gracePeriodMinutes,
     qrValiditySeconds: source.qrValiditySeconds,
     status: 'draft',
+    requireFaceVerification: source.requireFaceVerification,
+    requireLiveness: source.requireLiveness,
     requireLocationSignal: source.requireLocationSignal,
     venueCoordinates: source.venueCoordinates,
     invitationTemplate: source.invitationTemplate,

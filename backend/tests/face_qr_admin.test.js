@@ -89,6 +89,13 @@ describe('Sub-Phases 5G & 5H — QR + Face + Liveness Integration & Admin Dashbo
       expect(meetRes.status).toBe(201);
       const meeting = meetRes.body.data.meeting;
 
+      // Invite org members so M1 is an invited member
+      const invRes = await request(app)
+        .post(`/api/v1/meetings/${meeting.id}/invitations`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ inviteAllOrgMembers: true });
+      expect(invRes.status).toBe(201);
+
       // Start QR
       const qrRes = await request(app)
         .post(`/api/v1/attendance/meeting/${meeting.id}/qr/start`)

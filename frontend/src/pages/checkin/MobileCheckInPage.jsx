@@ -472,12 +472,16 @@ export default function MobileCheckInPage() {
             <CheckCircle2 className="h-8 w-8" />
           </div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-            {autoVerified ? 'Your Attendance Has Been Taken!' : 'Attendance Submitted'}
+            {autoVerified
+              ? submittedResult.status === 'late'
+                ? 'You are Marked Late (Present)!'
+                : 'You are Present!'
+              : 'Attendance Submitted'}
           </h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
             Thank you, <strong>{submittedResult.memberName}</strong> ({submittedResult.memberId}).{' '}
             {autoVerified
-              ? 'Your identity and attendance have been verified and recorded.'
+              ? 'Your face matched your enrolled profile and your attendance is recorded as present.'
               : 'Your check-in is now pending admin verification.'}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">

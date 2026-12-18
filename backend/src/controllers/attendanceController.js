@@ -431,11 +431,27 @@ const submitCheckIn = asyncHandler(async (req, res) => {
     });
   }
 
+  const invitation = await Invitation.findOne({
+    meetingId: meeting._id,
+    memberId: member._id,
+  }).lean();
+  const isInvited = Boolean(invitation);
+
+  const profile = await FaceProfile.findOne({ memberId: member._id }).select('+encryptedEmbeddings');
+  const hasEnrolledFace = Boolean(
+    profile &&
+      profile.enrollmentStatus === 'enrolled' &&
+      profile.consentGiven &&
+      profile.encryptedEmbeddings?.length > 0
+  );
+
   const declinedBiometrics = biometricDeclined === true || biometricDeclined === 'true';
   const shouldRunFaceCheck =
     faceSettings.enabled &&
     !declinedBiometrics &&
-    (Boolean(meeting.requireFaceVerification) || Boolean(livenessSessionId));
+    (Boolean(meeting.requireFaceVerification) ||
+      Boolean(livenessSessionId) ||
+      (isInvited && hasEnrolledFace));
 
   let initialStatus = 'pending_verification';
   let verificationMethod =
@@ -449,7 +465,6 @@ const submitCheckIn = asyncHandler(async (req, res) => {
 
   if (shouldRunFaceCheck) {
     verificationMethod = 'qr_face_liveness';
-    const profile = await FaceProfile.findOne({ memberId: member._id }).select('+encryptedEmbeddings');
 
     let livenessResult = 'NOT_CHECKED';
     if (livenessSessionId) {
@@ -459,12 +474,7 @@ const submitCheckIn = asyncHandler(async (req, res) => {
       }
     }
 
-    if (
-      !profile ||
-      profile.enrollmentStatus !== 'enrolled' ||
-      !profile.consentGiven ||
-      !profile.encryptedEmbeddings?.length
-    ) {
+    if (!hasEnrolledFace) {
       faceCheckSummary = {
         faceResult: 'ENROLLMENT_REQUIRED',
         livenessResult,
@@ -490,10 +500,15 @@ const submitCheckIn = asyncHandler(async (req, res) => {
       };
 
       const livenessOk = !meeting.requireLiveness || livenessResult === 'PASSED';
-      if (match.faceResult === 'VERIFIED' && livenessOk) {
+      if (isInvited && match.faceResult === 'VERIFIED' && livenessOk) {
         initialStatus = isLate ? 'late' : 'present';
         profile.lastVerifiedAt = new Date();
         await profile.save();
+      } else if (!isInvited && match.faceResult === 'VERIFIED') {
+        suspiciousFlag = true;
+        suspiciousReason = suspiciousReason
+          ? `${suspiciousReason}; Uninvited walk-in requires admin approval`
+          : 'Uninvited walk-in check-in requires admin approval';
       } else if (
         ['NO_MATCH', 'NO_FACE_DETECTED', 'MULTIPLE_FACES', 'LOW_IMAGE_QUALITY'].includes(match.faceResult) &&
         !(allowManualFallback === true || allowManualFallback === 'true')
