@@ -246,6 +246,7 @@ const submitCheckIn = asyncHandler(async (req, res) => {
     passkeyVerified,
     livenessSessionId,
     biometricDeclined,
+    allowManualFallback,
   } = req.body;
 
   if (!token || !identifier) {
@@ -493,6 +494,38 @@ const submitCheckIn = asyncHandler(async (req, res) => {
         initialStatus = isLate ? 'late' : 'present';
         profile.lastVerifiedAt = new Date();
         await profile.save();
+      } else if (
+        ['NO_MATCH', 'NO_FACE_DETECTED', 'MULTIPLE_FACES', 'LOW_IMAGE_QUALITY'].includes(match.faceResult) &&
+        !(allowManualFallback === true || allowManualFallback === 'true')
+      ) {
+        // Log attempt and let member retry or exit before locking attendance
+        await FaceVerificationLog.create({
+          memberId: member._id,
+          userId: member.userId || null,
+          organizationId: meeting.organizationId,
+          meetingId: meeting._id,
+          faceResult: match.faceResult,
+          livenessResult,
+          similarityScore: match.similarityScore,
+          thresholdUsed: match.thresholdUsed,
+          antispoofScore: match.antispoofScore,
+          humanLivenessScore: match.humanLivenessScore,
+          processingTimeMs: match.processingTimeMs,
+          reviewStatus: 'pending_manual_review',
+          remarks: match.reason,
+        });
+
+        return sendSuccess(res, {
+          statusCode: 200,
+          message: match.reason || 'Face did not match. Please try again.',
+          data: {
+            canRetry: true,
+            attendance: null,
+            faceResult: match.faceResult,
+            livenessResult,
+            similarityScore: match.similarityScore,
+          },
+        });
       } else if (match.faceResult !== 'VERIFIED') {
         suspiciousFlag = true;
         suspiciousReason = suspiciousReason

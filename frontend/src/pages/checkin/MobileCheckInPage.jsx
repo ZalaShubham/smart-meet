@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   Camera,
@@ -9,15 +9,28 @@ import {
   RefreshCw,
   ShieldCheck,
   AlertCircle,
+  XCircle,
+  ArrowRight,
+  LogOut,
 } from 'lucide-react';
 import { attendanceService } from '../../services/attendanceService';
 import { extractApiError } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { isAdminRole } from '../../utils/roles';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Badge from '../../components/ui/Badge';
 
 export default function MobileCheckInPage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const dashboardPath = user
+    ? isAdminRole(user.role)
+      ? '/admin/dashboard'
+      : '/member/dashboard'
+    : '/login';
+
   const initialToken = searchParams.get('token') || '';
 
   const [token, setToken] = useState(initialToken);
@@ -62,6 +75,8 @@ export default function MobileCheckInPage() {
   const [selfiePreview, setSelfiePreview] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submittedResult, setSubmittedResult] = useState(null);
+  const [retryPrompt, setRetryPrompt] = useState(null);
+  const [redirectSeconds, setRedirectSeconds] = useState(3);
   const [submitError, setSubmitError] = useState('');
 
   const stopSelfieCamera = () => {
@@ -225,6 +240,62 @@ export default function MobileCheckInPage() {
     }
   };
 
+  useEffect(() => {
+    if (!submittedResult) return undefined;
+    setRedirectSeconds(3);
+    const interval = setInterval(() => {
+      setRedirectSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          navigate(dashboardPath, { replace: true });
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [submittedResult, navigate, dashboardPath]);
+
+  const submitCheckInRequest = async ({ allowManualFallback = false } = {}) => {
+    setSubmitError('');
+    setSubmitting(true);
+    try {
+      const fd = new FormData();
+      fd.append('token', token);
+      fd.append('identifier', identifier.trim());
+      fd.append('consentGiven', 'true');
+      fd.append('selfie', selfieBlob, 'selfie.jpg');
+      if (biometricDeclined) {
+        fd.append('biometricDeclined', 'true');
+      }
+      if (allowManualFallback) {
+        fd.append('allowManualFallback', 'true');
+      }
+      if (gpsConsent && coords) {
+        fd.append('lat', String(coords.lat));
+        fd.append('lng', String(coords.lng));
+      }
+
+      const res = await attendanceService.submitCheckIn(fd);
+      if (res.canRetry) {
+        setRetryPrompt({
+          faceResult: res.faceResult,
+          message:
+            res.faceResult === 'NO_MATCH'
+              ? 'Your face did not match your enrolled profile. Please try again in clear lighting or exit.'
+              : `Face check returned ${res.faceResult}. Please try again.`,
+        });
+        return;
+      }
+      setRetryPrompt(null);
+      setSubmittedResult(res.attendance);
+    } catch (err) {
+      setSubmitError(extractApiError(err, 'Attendance submission failed'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitError('');
@@ -246,31 +317,59 @@ export default function MobileCheckInPage() {
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const fd = new FormData();
-      fd.append('token', token);
-      fd.append('identifier', identifier.trim());
-      fd.append('consentGiven', 'true');
-      fd.append('selfie', selfieBlob, 'selfie.jpg');
-      if (biometricDeclined) {
-        fd.append('biometricDeclined', 'true');
-      }
-      if (gpsConsent && coords) {
-        fd.append('lat', String(coords.lat));
-        fd.append('lng', String(coords.lng));
-      }
-
-      const res = await attendanceService.submitCheckIn(fd);
-      setSubmittedResult(res.attendance);
-    } catch (err) {
-      setSubmitError(extractApiError(err, 'Attendance submission failed'));
-    } finally {
-      setSubmitting(false);
-    }
+    await submitCheckInRequest({ allowManualFallback: false });
   };
 
+  if (retryPrompt) {
+    return (
+      <div className="min-h-screen bg-slate-50 px-4 py-10 dark:bg-slate-950">
+        <div className="mx-auto max-w-md card-surface p-8 text-center space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
+            <XCircle className="h-8 w-8" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+            Face Verification Not Matched
+          </h1>
+          <Badge tone="rose">{retryPrompt.faceResult}</Badge>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            {retryPrompt.message}
+          </p>
+          <div className="flex flex-col gap-2.5 pt-2">
+            <Button
+              onClick={() => {
+                setRetryPrompt(null);
+                retakeSelfie();
+              }}
+              className="w-full"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Try Again (Retake Selfie)
+            </Button>
+            <Button
+              variant="secondary"
+              loading={submitting}
+              onClick={() => submitCheckInRequest({ allowManualFallback: true })}
+              className="w-full"
+            >
+              Submit for Admin Review Instead
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => navigate(dashboardPath, { replace: true })}
+              className="w-full"
+            >
+              <LogOut className="h-4 w-4" />
+              Exit to Dashboard
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (submittedResult) {
+    const autoVerified =
+      submittedResult.status === 'present' || submittedResult.status === 'late';
     return (
       <div className="min-h-screen bg-slate-50 px-4 py-10 dark:bg-slate-950">
         <div className="mx-auto max-w-md card-surface p-8 text-center">
@@ -278,20 +377,34 @@ export default function MobileCheckInPage() {
             <CheckCircle2 className="h-8 w-8" />
           </div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-            Attendance Submitted
+            {autoVerified ? 'Your Attendance Has Been Taken!' : 'Attendance Submitted'}
           </h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-            Thank you, <strong>{submittedResult.memberName}</strong> ({submittedResult.memberId}).
-            Your check-in is now pending admin verification.
+            Thank you, <strong>{submittedResult.memberName}</strong> ({submittedResult.memberId}).{' '}
+            {autoVerified
+              ? 'Your identity and attendance have been verified and recorded.'
+              : 'Your check-in is now pending admin verification.'}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Badge tone={submittedResult.status === 'present' || submittedResult.status === 'late' ? 'emerald' : 'amber'}>
+            <Badge tone={autoVerified ? 'emerald' : 'amber'}>
               {submittedResult.status}
             </Badge>
             {submittedResult.isLate && <Badge tone="rose">Late Arrival</Badge>}
             {submittedResult.faceResult && <Badge tone="brand">Face: {submittedResult.faceResult}</Badge>}
             {submittedResult.livenessResult && <Badge tone="slate">Liveness: {submittedResult.livenessResult}</Badge>}
           </div>
+          <p className="mt-5 text-xs text-slate-500 dark:text-slate-400">
+            Redirecting to your dashboard in <strong>{redirectSeconds}s</strong>...
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-3"
+            onClick={() => navigate(dashboardPath, { replace: true })}
+          >
+            Go to Dashboard Now
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Button>
         </div>
       </div>
     );
