@@ -8,6 +8,8 @@ import ProtectedRoute from './ProtectedRoute';
 
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
+import OrganizationLoginPage from '../pages/auth/OrganizationLoginPage';
+import OrganizationRegisterPage from '../pages/auth/OrganizationRegisterPage';
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 import UnauthorizedPage from '../pages/auth/UnauthorizedPage';
@@ -65,6 +67,8 @@ export default function AppRoutes() {
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/organization/login" element={<OrganizationLoginPage />} />
+        <Route path="/organization/register" element={<OrganizationRegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
@@ -76,7 +80,6 @@ export default function AppRoutes() {
         <Route path="/admin" element={<DashboardLayout />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboardPage />} />
-          <Route path="organizations" element={<OrganizationsPage />} />
           <Route path="members" element={<MembersPage />} />
           <Route path="meetings" element={<MeetingsPage />} />
           <Route path="meeting-history" element={<MeetingHistoryPage />} />
@@ -91,11 +94,12 @@ export default function AppRoutes() {
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="reports" element={<ReportsPage />} />
-          <Route path="audit-logs" element={<AuditLogsPage />} />
           <Route path="settings" element={<ProfileSettingsPage />} />
 
           {/* Super Admin Only */}
           <Route element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]} />}>
+            <Route path="organizations" element={<OrganizationsPage />} />
+            <Route path="audit-logs" element={<AuditLogsPage />} />
             <Route path="users" element={<UsersManagementPage />} />
           </Route>
         </Route>

@@ -52,6 +52,13 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const registerOrganization = async (payload) => {
+    const data = await authService.registerOrganization(payload);
+    setAccessToken(data.accessToken);
+    setUser(data.user);
+    return data;
+  };
+
   const bootstrapSuperAdmin = async (payload) => {
     const data = await authService.bootstrapSuperAdmin(payload);
     setAccessToken(data.accessToken);
@@ -90,6 +97,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user),
         login,
         register,
+        registerOrganization,
         bootstrapSuperAdmin,
         logout,
         logoutAll,

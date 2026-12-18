@@ -24,6 +24,27 @@ const registerSchema = z.object({
     .or(z.literal('')),
 });
 
+const registerOrganizationSchema = z.object({
+  organizationName: z.string().trim().min(2, 'Organization name must be at least 2 characters').max(120),
+  organizationCode: z
+    .string()
+    .trim()
+    .min(2)
+    .max(24)
+    .optional()
+    .or(z.literal('')),
+  organizationType: z
+    .enum(['organization', 'society', 'community', 'club', 'educational_institution', 'other'])
+    .optional(),
+  name: z.string().trim().min(2, 'Admin name must be at least 2 characters').max(100),
+  email: z.string().trim().email('Valid email address is required').toLowerCase(),
+  mobile: z
+    .string()
+    .trim()
+    .regex(mobileRegex, 'Mobile number must be 10 to 15 digits (optional + prefix)'),
+  password: passwordSchema,
+});
+
 const selectOrganizationSchema = z.object({
   organizationId: z.string().regex(/^[a-fA-F0-9]{24}$/, 'Valid organization is required'),
 });
@@ -64,6 +85,7 @@ const resetPasswordSchema = z.object({
 
 module.exports = {
   registerSchema,
+  registerOrganizationSchema,
   selectOrganizationSchema,
   bootstrapAdminSchema,
   loginSchema,

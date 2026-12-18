@@ -139,12 +139,20 @@ export default function RegisterPage() {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
-        Already registered?{' '}
-        <Link to="/login" className="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400">
-          Sign in
-        </Link>
-      </p>
+      <div className="mt-6 space-y-2 border-t border-slate-100 pt-4 text-center text-sm dark:border-slate-800">
+        <p className="text-slate-600 dark:text-slate-400">
+          Already registered?{' '}
+          <Link to="/login" className="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400">
+            Sign in
+          </Link>
+        </p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Setting up an organization?{' '}
+          <Link to="/organization/register" className="font-medium text-slate-700 hover:text-brand-600 dark:text-slate-300">
+            Register Organization
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }

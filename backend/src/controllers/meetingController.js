@@ -40,7 +40,9 @@ const listMeetings = asyncHandler(async (req, res) => {
       filter.status = status;
     }
   }
-  if (organizationId && organizationId !== 'all') {
+  if (req.user?.role === 'meeting_admin' && req.user?.organizationId) {
+    filter.organizationId = req.user.organizationId;
+  } else if (organizationId && organizationId !== 'all') {
     filter.organizationId = organizationId;
   }
   if (search) {
@@ -135,7 +137,12 @@ const createMeeting = asyncHandler(async (req, res) => {
     invitedMemberIds = [],
   } = req.body;
 
-  if (!organizationId || !title || !meetingDate || !startTime || !endTime || !venue) {
+  const effectiveOrgId =
+    req.user?.role === 'meeting_admin' && req.user?.organizationId
+      ? req.user.organizationId
+      : organizationId;
+
+  if (!effectiveOrgId || !title || !meetingDate || !startTime || !endTime || !venue) {
     throw new AppError(
       'Organization, title, date, start time, end time, and venue are required',
       400,
@@ -143,7 +150,7 @@ const createMeeting = asyncHandler(async (req, res) => {
     );
   }
 
-  const org = await Organization.findById(organizationId).lean();
+  const org = await Organization.findById(effectiveOrgId).lean();
   if (!org) {
     throw new AppError('Organization not found', 404, 'ORG_NOT_FOUND');
   }
@@ -590,7 +597,9 @@ const getMeetingHistoryList = asyncHandler(async (req, res) => {
   } else {
     filter.status = status;
   }
-  if (organizationId && organizationId !== 'all') {
+  if (req.user?.role === 'meeting_admin' && req.user?.organizationId) {
+    filter.organizationId = req.user.organizationId;
+  } else if (organizationId && organizationId !== 'all') {
     filter.organizationId = organizationId;
   }
   if (search) {

@@ -270,4 +270,28 @@ describe('SmartMeet Phase 1 — Auth, Security & Role Management', () => {
       .set('Authorization', 'Bearer not.a.valid.jwt');
     expect(invalidAuth.status).toBe(401);
   });
+
+  it('registers an organization with a scoped meeting_admin account', async () => {
+    const res = await request(app).post('/api/v1/auth/register-organization').send({
+      organizationName: 'Sunrise Society',
+      organizationType: 'society',
+      organizationCode: 'SUN-01',
+      name: 'Society Secretary',
+      email: 'secretary@sunrise.org',
+      mobile: '9555555555',
+      password: strongPass,
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.data.user.role).toBe('meeting_admin');
+    expect(res.body.data.organization.code).toBe('SUN-01');
+    expect(res.body.data.user.organizationId).toBe(res.body.data.organization.id);
+
+    // Org Admin can list only their own organization
+    const orgList = await request(app)
+      .get('/api/v1/organizations')
+      .set('Authorization', `Bearer ${res.body.data.accessToken}`);
+    expect(orgList.status).toBe(200);
+    expect(orgList.body.data.items.length).toBe(1);
+    expect(orgList.body.data.items[0].code).toBe('SUN-01');
+  });
 });

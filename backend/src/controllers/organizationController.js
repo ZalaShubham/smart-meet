@@ -26,6 +26,9 @@ const listOrganizations = asyncHandler(async (req, res) => {
   const { page, limit, search, status } = req.query;
 
   const filter = {};
+  if (req.user?.role === 'meeting_admin' && req.user?.organizationId) {
+    filter._id = req.user.organizationId;
+  }
   if (status === 'active') filter.isActive = true;
   if (status === 'inactive') filter.isActive = false;
 

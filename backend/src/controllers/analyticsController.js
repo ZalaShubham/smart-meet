@@ -35,9 +35,13 @@ const detectAbsentForMeeting = asyncHandler(async (req, res) => {
 
 const listAbsentMembers = asyncHandler(async (req, res) => {
   const { meetingId = 'all', organizationId = 'all' } = req.query;
+  const scopedOrgId =
+    req.user?.role === 'meeting_admin' && req.user?.organizationId
+      ? req.user.organizationId
+      : organizationId;
   const filter = { status: 'absent', attendeeType: 'member' };
   if (meetingId !== 'all') filter.meetingId = meetingId;
-  if (organizationId !== 'all') filter.organizationId = organizationId;
+  if (scopedOrgId !== 'all') filter.organizationId = scopedOrgId;
 
   const items = await Attendance.find(filter)
     .populate('memberId', 'memberId fullName email mobile')
@@ -65,9 +69,13 @@ const listAbsentMembers = asyncHandler(async (req, res) => {
 
 const listPresentMembers = asyncHandler(async (req, res) => {
   const { meetingId = 'all', organizationId = 'all' } = req.query;
+  const scopedOrgId =
+    req.user?.role === 'meeting_admin' && req.user?.organizationId
+      ? req.user.organizationId
+      : organizationId;
   const filter = { status: { $in: ['present', 'late'] } };
   if (meetingId !== 'all') filter.meetingId = meetingId;
-  if (organizationId !== 'all') filter.organizationId = organizationId;
+  if (scopedOrgId !== 'all') filter.organizationId = scopedOrgId;
 
   const items = await Attendance.find(filter)
     .populate('memberId', 'memberId fullName email mobile')
@@ -97,8 +105,12 @@ const listPresentMembers = asyncHandler(async (req, res) => {
 
 const listAttendanceSummaries = asyncHandler(async (req, res) => {
   const { organizationId = 'all', repeatOnly = 'false' } = req.query;
+  const scopedOrgId =
+    req.user?.role === 'meeting_admin' && req.user?.organizationId
+      ? req.user.organizationId
+      : organizationId;
   const filter = {};
-  if (organizationId !== 'all') filter.organizationId = organizationId;
+  if (scopedOrgId !== 'all') filter.organizationId = scopedOrgId;
   if (repeatOnly === 'true') filter.isRepeatAbsentee = true;
 
   const summaries = await MemberAttendanceSummary.find(filter)
@@ -152,7 +164,11 @@ const addRepeatAbsenteeFollowUp = asyncHandler(async (req, res) => {
 
 const getAnalyticsDashboard = asyncHandler(async (req, res) => {
   const { organizationId = 'all' } = req.query;
-  const orgFilter = organizationId !== 'all' ? { organizationId } : {};
+  const scopedOrgId =
+    req.user?.role === 'meeting_admin' && req.user?.organizationId
+      ? req.user.organizationId
+      : organizationId;
+  const orgFilter = scopedOrgId !== 'all' ? { organizationId: scopedOrgId } : {};
 
   const [
     totalMembers,

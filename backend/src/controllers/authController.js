@@ -206,6 +206,100 @@ const register = asyncHandler(async (req, res) => {
   });
 });
 
+async function generateUniqueOrgCode(orgName, requestedCode) {
+  if (requestedCode && requestedCode.trim()) {
+    const normalized = requestedCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    const exists = await Organization.findOne({ code: normalized }).lean();
+    if (exists) {
+      throw new AppError('Organization code is already taken', 409, 'ORG_CODE_EXISTS');
+    }
+    return normalized;
+  }
+
+  const prefix = (orgName || 'ORG')
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase()
+    .slice(0, 4)
+    .padEnd(3, 'X');
+
+  for (let i = 0; i < 8; i += 1) {
+    const suffix = Math.floor(10 + Math.random() * 89);
+    const candidate = `${prefix}-${suffix}`;
+    const exists = await Organization.findOne({ code: candidate }).lean();
+    if (!exists) return candidate;
+  }
+  return `${prefix}-${Date.now().toString().slice(-4)}`;
+}
+
+const registerOrganization = asyncHandler(async (req, res) => {
+  const {
+    organizationName,
+    organizationCode,
+    organizationType = 'organization',
+    name,
+    email,
+    mobile,
+    password,
+  } = req.body;
+
+  const existingUser = await User.findOne({
+    $or: [{ email: email.toLowerCase() }, { mobile }],
+  }).lean();
+  if (existingUser) {
+    const conflictField = existingUser.email === email.toLowerCase() ? 'Email' : 'Mobile number';
+    throw new AppError(`${conflictField} is already registered`, 409, 'DUPLICATE_USER');
+  }
+
+  const code = await generateUniqueOrgCode(organizationName, organizationCode);
+
+  const organization = await Organization.create({
+    name: organizationName.trim(),
+    code,
+    type: organizationType,
+    email: email.toLowerCase(),
+    phone: mobile,
+    isActive: true,
+  });
+
+  const user = new User({
+    name: name.trim(),
+    email: email.toLowerCase(),
+    mobile,
+    password,
+    role: ROLES.MEETING_ADMIN,
+    organizationId: organization._id,
+    isActive: true,
+    lastLoginAt: new Date(),
+  });
+
+  attachRefreshSession(res, user, req);
+  await user.save();
+
+  organization.createdBy = user._id;
+  await organization.save();
+
+  const accessToken = signAccessToken(user);
+
+  await recordAudit({
+    actorId: user._id,
+    action: 'ORG_SELF_REGISTERED',
+    entityType: 'Organization',
+    entityId: organization._id,
+    after: { name: organization.name, code: organization.code, adminEmail: user.email },
+    req,
+  });
+
+  return sendSuccess(res, {
+    statusCode: 201,
+    message: 'Organization registered successfully',
+    data: {
+      accessToken,
+      user: formatAuthUser(user),
+      organization: { ...organization.toObject(), id: organization._id },
+    },
+  });
+});
+
 const login = asyncHandler(async (req, res) => {
   const { identifier, password } = req.body;
   const normalized = identifier.trim();
@@ -579,6 +673,7 @@ module.exports = {
   getBootstrapStatus,
   bootstrapSuperAdmin,
   register,
+  registerOrganization,
   login,
   refresh,
   logout,

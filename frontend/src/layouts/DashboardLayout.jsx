@@ -35,7 +35,7 @@ import Badge from '../components/ui/Badge';
 
 const ADMIN_NAV = [
   { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
-  { label: 'Organizations', to: '/admin/organizations', icon: Building2 },
+  { label: 'Organizations', to: '/admin/organizations', icon: Building2, superOnly: true },
   { label: 'Members', to: '/admin/members', icon: Users },
   { label: 'Meetings', to: '/admin/meetings', icon: CalendarDays },
   { label: 'Meeting History', to: '/admin/meeting-history', icon: CalendarCheck2 },
@@ -50,7 +50,7 @@ const ADMIN_NAV = [
   { label: 'Notifications', to: '/admin/notifications', icon: Bell },
   { label: 'Analytics', to: '/admin/analytics', icon: BarChart3 },
   { label: 'Reports', to: '/admin/reports', icon: FileSpreadsheet },
-  { label: 'Audit Logs', to: '/admin/audit-logs', icon: ScrollText },
+  { label: 'Audit Logs', to: '/admin/audit-logs', icon: ScrollText, superOnly: true },
   { label: 'User & Role Access', to: '/admin/users', icon: Shield, superOnly: true },
   { label: 'Settings', to: '/admin/settings', icon: Settings },
 ];
@@ -79,8 +79,9 @@ export default function DashboardLayout() {
   );
 
   const handleLogout = async () => {
+    const wasOrgAdmin = user?.role === ROLES.MEETING_ADMIN;
     await logout();
-    navigate('/login');
+    navigate(wasOrgAdmin ? '/organization/login' : '/login');
   };
 
   const SidebarContent = () => (

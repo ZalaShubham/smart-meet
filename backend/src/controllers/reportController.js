@@ -13,6 +13,11 @@ const exportReport = asyncHandler(async (req, res) => {
     organizationId = 'all',
   } = req.query;
 
+  const scopedOrgId =
+    req.user?.role === 'meeting_admin' && req.user?.organizationId
+      ? req.user.organizationId
+      : organizationId;
+
   let title = 'SmartMeet Report';
   let subtitle = '';
   let columns = [];
@@ -21,7 +26,7 @@ const exportReport = asyncHandler(async (req, res) => {
   if (type === 'repeat_absentees') {
     title = 'Repeat Absentee Report';
     const filter = { isRepeatAbsentee: true };
-    if (organizationId !== 'all') filter.organizationId = organizationId;
+    if (scopedOrgId !== 'all') filter.organizationId = scopedOrgId;
     const items = await MemberAttendanceSummary.find(filter)
       .populate('memberId', 'memberId fullName mobile email')
       .populate('organizationId', 'name')
@@ -50,7 +55,7 @@ const exportReport = asyncHandler(async (req, res) => {
   } else if (type === 'organization_summary') {
     title = 'Overall Organization Attendance Summary';
     const filter = {};
-    if (organizationId !== 'all') filter.organizationId = organizationId;
+    if (scopedOrgId !== 'all') filter.organizationId = scopedOrgId;
     const items = await MemberAttendanceSummary.find(filter)
       .populate('memberId', 'memberId fullName mobile')
       .populate('organizationId', 'name')
@@ -89,7 +94,7 @@ const exportReport = asyncHandler(async (req, res) => {
       const m = await Meeting.findById(meetingId).lean();
       if (m) subtitle = `Meeting: ${m.title} (${new Date(m.meetingDate).toLocaleDateString('en-IN')})`;
     }
-    if (organizationId !== 'all') filter.organizationId = organizationId;
+    if (scopedOrgId !== 'all') filter.organizationId = scopedOrgId;
 
     const items = await Attendance.find(filter)
       .populate('memberId', 'memberId fullName mobile')
