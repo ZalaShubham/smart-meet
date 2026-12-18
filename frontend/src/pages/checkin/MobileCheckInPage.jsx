@@ -14,9 +14,12 @@ import {
   LogOut,
 } from 'lucide-react';
 import { attendanceService } from '../../services/attendanceService';
+import { faceService } from '../../services/faceService';
 import { extractApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useFaceCamera } from '../../hooks/useFaceCamera';
 import { isAdminRole } from '../../utils/roles';
+import FaceCameraPreview from '../../components/face/FaceCameraPreview';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Badge from '../../components/ui/Badge';
@@ -45,6 +48,30 @@ export default function MobileCheckInPage() {
   const [coords, setCoords] = useState(null);
   const [gpsError, setGpsError] = useState('');
   const [biometricDeclined, setBiometricDeclined] = useState(false);
+  const [livenessChallenge, setLivenessChallenge] = useState(null);
+  const [livenessStepIdx, setLivenessStepIdx] = useState(0);
+  const [livenessSessionId, setLivenessSessionId] = useState('');
+  const [livenessPassed, setLivenessPassed] = useState(false);
+  const [livenessBusy, setLivenessBusy] = useState(false);
+  const livenessFramesRef = useRef([]);
+  const livenessRecordingRef = useRef(false);
+
+  const faceCam = useFaceCamera({ autoStart: false });
+
+  useEffect(() => {
+    if (!livenessRecordingRef.current || faceCam.cameraState !== 'active' || !faceCam.detection?.headPose) return;
+    const now = Date.now();
+    const lastTs = livenessFramesRef.current[livenessFramesRef.current.length - 1]?.timestamp || 0;
+    if (now > lastTs) {
+      livenessFramesRef.current.push({
+        timestamp: now,
+        yawDeg: faceCam.detection.headPose.yawDeg,
+        pitchDeg: faceCam.detection.headPose.pitchDeg,
+        eyeAspectRatio: faceCam.detection.headPose.eyeAspectRatio,
+        isBlinking: faceCam.detection.headPose.isBlinking,
+      });
+    }
+  }, [faceCam.detection, faceCam.cameraState]);
 
   const requestGpsPosition = () => {
     if (!navigator.geolocation) {
@@ -267,6 +294,9 @@ export default function MobileCheckInPage() {
       fd.append('selfie', selfieBlob, 'selfie.jpg');
       if (biometricDeclined) {
         fd.append('biometricDeclined', 'true');
+      }
+      if (livenessSessionId) {
+        fd.append('livenessSessionId', livenessSessionId);
       }
       if (allowManualFallback) {
         fd.append('allowManualFallback', 'true');
@@ -495,6 +525,106 @@ export default function MobileCheckInPage() {
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
             />
+
+            {/* Liveness Challenge (when enabled on meeting) */}
+            {meetingInfo.requireLiveness && !biometricDeclined && (
+              <div className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/40 p-4 dark:border-brand-900 dark:bg-brand-950/30">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-brand-700 dark:text-brand-300">
+                    Liveness Challenge Required
+                  </span>
+                  {livenessPassed && <Badge tone="emerald">Liveness Passed</Badge>}
+                </div>
+
+                {!user ? (
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    Log in to your member account to complete the automated liveness challenge, or check &ldquo;Decline automated face recognition&rdquo; below for admin-assisted review.
+                  </p>
+                ) : !livenessPassed && !livenessChallenge ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    loading={livenessBusy}
+                    onClick={async () => {
+                      setLivenessBusy(true);
+                      setSubmitError('');
+                      livenessFramesRef.current = [];
+                      try {
+                        const ch = await faceService.createChallenge();
+                        setLivenessChallenge(ch);
+                        setLivenessStepIdx(0);
+                        livenessRecordingRef.current = true;
+                        await faceCam.startCamera();
+                      } catch (err) {
+                        setSubmitError(extractApiError(err, 'Could not start liveness challenge'));
+                      } finally {
+                        setLivenessBusy(false);
+                      }
+                    }}
+                    className="w-full"
+                  >
+                    Start Liveness Challenge
+                  </Button>
+                ) : livenessChallenge && !livenessPassed ? (
+                  <div className="space-y-3">
+                    <FaceCameraPreview
+                      videoRef={faceCam.videoRef}
+                      cameraState={faceCam.cameraState}
+                      cameraError={faceCam.cameraError}
+                      modelReady={faceCam.modelReady}
+                      detection={faceCam.detection}
+                      onStartCamera={faceCam.startCamera}
+                      showCaptureButton={false}
+                      instruction={`Step ${livenessStepIdx + 1}/${livenessChallenge.challenges.length}: ${livenessChallenge.challenges[livenessStepIdx].replace('_', ' ')}`}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      loading={livenessBusy}
+                      disabled={!faceCam.detection?.canCapture || !faceCam.modelReady}
+                      onClick={async () => {
+                        if (livenessStepIdx < livenessChallenge.challenges.length - 1) {
+                          setLivenessStepIdx((i) => i + 1);
+                          return;
+                        }
+                        setLivenessBusy(true);
+                        livenessRecordingRef.current = false;
+                        try {
+                          const frame = await faceCam.captureFrameBlob();
+                          const res = await faceService.submitLiveness({
+                            sessionId: livenessChallenge.sessionId,
+                            nonce: livenessChallenge.nonce,
+                            frames: livenessFramesRef.current,
+                            keyframeBlob: frame.blob,
+                          });
+                          if (res.livenessResult === 'PASSED') {
+                            setLivenessSessionId(livenessChallenge.sessionId);
+                            setLivenessPassed(true);
+                            setSelfieBlob(frame.blob);
+                            setSelfiePreview(frame.previewUrl);
+                            faceCam.stopCamera();
+                          } else {
+                            setSubmitError(res.reason || 'Liveness check failed. Please retry.');
+                            livenessFramesRef.current = [];
+                            setLivenessStepIdx(0);
+                            livenessRecordingRef.current = true;
+                          }
+                        } catch (err) {
+                          setSubmitError(extractApiError(err, 'Liveness validation failed'));
+                        } finally {
+                          setLivenessBusy(false);
+                        }
+                      }}
+                      className="w-full"
+                    >
+                      {livenessStepIdx < livenessChallenge.challenges.length - 1
+                        ? 'Next Movement Step'
+                        : 'Verify Liveness & Capture Selfie'}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            )}
 
             {/* Live Selfie Capture */}
             <div className="space-y-2">
