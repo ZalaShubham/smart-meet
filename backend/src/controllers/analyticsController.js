@@ -47,9 +47,19 @@ const listAbsentMembers = asyncHandler(async (req, res) => {
     .limit(200)
     .lean();
 
+  const seen = new Set();
+  const validItems = [];
+  for (const item of items) {
+    if (!item.meetingId || !item.memberId) continue;
+    const key = `${item.meetingId._id}-${item.memberId._id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    validItems.push({ ...item, id: item._id });
+  }
+
   return sendSuccess(res, {
     message: 'Absent members retrieved',
-    data: { items: items.map((i) => ({ ...i, id: i._id })) },
+    data: { items: validItems },
   });
 });
 
@@ -67,9 +77,21 @@ const listPresentMembers = asyncHandler(async (req, res) => {
     .limit(200)
     .lean();
 
+  const seen = new Set();
+  const validItems = [];
+  for (const item of items) {
+    if (!item.meetingId) continue;
+    if (item.attendeeType === 'member' && !item.memberId) continue;
+    const attendeeKey = item.memberId?._id || item.guestId || item._id;
+    const key = `${item.meetingId._id}-${attendeeKey}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    validItems.push({ ...item, id: item._id });
+  }
+
   return sendSuccess(res, {
     message: 'Present members retrieved',
-    data: { items: items.map((i) => ({ ...i, id: i._id })) },
+    data: { items: validItems },
   });
 });
 

@@ -821,6 +821,9 @@ const manualMarkAttendance = asyncHandler(async (req, res) => {
 
   attendance.status = status;
   attendance.isLate = status === 'late';
+  if ((status === 'present' || status === 'late') && !attendance.checkInTime) {
+    attendance.checkInTime = new Date();
+  }
   attendance.isManualOverride = true;
   attendance.manualReason = reason.trim();
   attendance.reviewedBy = req.user._id;

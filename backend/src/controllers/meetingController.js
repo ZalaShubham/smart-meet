@@ -4,6 +4,7 @@ const Member = require('../models/Member');
 const Organization = require('../models/Organization');
 const Attendance = require('../models/Attendance');
 const QRToken = require('../models/QRToken');
+const FaceVerificationLog = require('../models/FaceVerificationLog');
 const { runAbsentDetectionForMeeting } = require('../services/attendanceSummaryService');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
@@ -331,7 +332,12 @@ const deleteMeeting = asyncHandler(async (req, res) => {
     throw new AppError('Meeting not found', 404, 'MEETING_NOT_FOUND');
   }
 
-  await Invitation.deleteMany({ meetingId: meeting._id });
+  await Promise.all([
+    Invitation.deleteMany({ meetingId: meeting._id }),
+    Attendance.deleteMany({ meetingId: meeting._id }),
+    QRToken.deleteMany({ meetingId: meeting._id }),
+    FaceVerificationLog.deleteMany({ meetingId: meeting._id }),
+  ]);
   await meeting.deleteOne();
 
   await recordAudit({
