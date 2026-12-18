@@ -36,6 +36,7 @@ import AuditLogsPage from '../pages/admin/AuditLogsPage';
 
 import MemberMeetingsPage from '../pages/member/MemberMeetingsPage';
 import MemberHistoryPage from '../pages/member/MemberHistoryPage';
+import MemberScorePage from '../pages/member/MemberScorePage';
 import FaceEnrollmentPage from '../pages/member/FaceEnrollmentPage';
 import FaceVerificationPage from '../pages/member/FaceVerificationPage';
 import ProfileSettingsPage from '../pages/shared/ProfileSettingsPage';
@@ -107,12 +108,12 @@ export default function AppRoutes() {
           <Route path="dashboard" element={<MemberDashboardPage />} />
           <Route path="face-enrollment" element={<FaceEnrollmentPage />} />
           <Route path="face-verify" element={<FaceVerificationPage />} />
-          <Route path="invitations" element={<MemberMeetingsPage />} />
-          <Route path="meetings" element={<MemberMeetingsPage />} />
+          <Route path="invitations" element={<MemberMeetingsPage mode="invitations" />} />
+          <Route path="meetings" element={<MemberMeetingsPage mode="upcoming" />} />
           <Route path="history" element={<MemberHistoryPage />} />
-          <Route path="score" element={<MemberHistoryPage />} />
-          <Route path="profile" element={<ProfileSettingsPage />} />
-          <Route path="settings" element={<ProfileSettingsPage />} />
+          <Route path="score" element={<MemberScorePage />} />
+          <Route path="profile" element={<ProfileSettingsPage mode="profile" />} />
+          <Route path="settings" element={<ProfileSettingsPage mode="settings" />} />
         </Route>
       </Route>
 

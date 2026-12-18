@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
-import { ShieldAlert, KeyRound } from 'lucide-react';
+import { ShieldAlert, KeyRound, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import { authService } from '../../services/authService';
 import { extractApiError, setAccessToken } from '../../services/api';
@@ -11,10 +12,14 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 
-export default function ProfileSettingsPage() {
+export default function ProfileSettingsPage({ mode = 'all' }) {
   const { user, updateUserState, logoutAll } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { addToast } = useToast();
   const navigate = useNavigate();
+
+  const showProfile = mode === 'all' || mode === 'profile';
+  const showSettings = mode === 'all' || mode === 'settings';
 
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
@@ -96,13 +101,22 @@ export default function ProfileSettingsPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-          Profile & Security Settings
+          {mode === 'profile'
+            ? 'My Profile'
+            : mode === 'settings'
+            ? 'Account & Security Settings'
+            : 'Profile & Security Settings'}
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Manage your profile details, password, and active authentication sessions.
+          {mode === 'profile'
+            ? 'View your account identity and update your contact details.'
+            : mode === 'settings'
+            ? 'Manage appearance preferences, password security, and active sessions.'
+            : 'Manage your profile details, password, and active authentication sessions.'}
         </p>
       </div>
 
+      {showProfile && (
       <div className="card-surface p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
@@ -139,6 +153,24 @@ export default function ProfileSettingsPage() {
             </Button>
           </div>
         </form>
+      </div>
+      )}
+
+      {showSettings && (
+      <>
+      <div className="card-surface p-6 flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            Appearance Theme
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Switch between Light and Dark mode for your SmartMeet workspace.
+          </p>
+        </div>
+        <Button type="button" variant="secondary" onClick={toggleTheme}>
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          {theme === 'dark' ? 'Switch to Light' : 'Switch to Dark'}
+        </Button>
       </div>
 
       <div className="card-surface p-6">
@@ -204,6 +236,8 @@ export default function ProfileSettingsPage() {
           </Button>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }
