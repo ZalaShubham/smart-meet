@@ -163,12 +163,34 @@ export default function LoginPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold text-slate-900 dark:text-white">Sign in to SmartMeet</h1>
+      <h1 className="text-xl font-bold text-slate-900 dark:text-white">Sign in to your account</h1>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        Access your organization meetings, invitations, and verified attendance.
+        Organization admins and coordinators, please use the{' '}
+        <Link
+          to="/organization/login"
+          className="font-medium text-emerald-600 underline underline-offset-2 hover:text-emerald-700 dark:text-emerald-400"
+        >
+          organization portal
+        </Link>
+        .
       </p>
 
-      <form onSubmit={handleSubmit(onLoginSubmit)} className="mt-6 space-y-4">
+      <div className="mt-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/70">
+        <Link
+          to="/login"
+          className="rounded-lg bg-white py-2 text-center text-sm font-semibold text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white"
+        >
+          Sign in
+        </Link>
+        <Link
+          to="/register"
+          className="rounded-lg py-2 text-center text-sm font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+        >
+          Create account
+        </Link>
+      </div>
+
+      <form onSubmit={handleSubmit(onLoginSubmit)} className="mt-5 space-y-4">
         <Input
           label="Email or Mobile Number"
           placeholder="you@organization.org or +919876543210"
@@ -189,35 +211,20 @@ export default function LoginPage() {
         <div className="flex items-center justify-end">
           <Link
             to="/forgot-password"
-            className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
+            className="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
           >
             Forgot password?
           </Link>
         </div>
 
-        <Button type="submit" loading={submitting} className="w-full">
-          Sign In
+        <Button
+          type="submit"
+          loading={submitting}
+          className="w-full bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500"
+        >
+          Sign in
         </Button>
       </form>
-
-      <div className="mt-6 space-y-2 border-t border-slate-100 pt-4 text-center text-sm dark:border-slate-800">
-        <p className="text-slate-600 dark:text-slate-400">
-          New member?{' '}
-          <Link to="/register" className="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400">
-            Create member account
-          </Link>
-        </p>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Managing an organization?{' '}
-          <Link to="/organization/login" className="font-medium text-slate-700 hover:text-brand-600 dark:text-slate-300">
-            Organization Login
-          </Link>
-          {' · '}
-          <Link to="/organization/register" className="font-medium text-slate-700 hover:text-brand-600 dark:text-slate-300">
-            Register Organization
-          </Link>
-        </p>
-      </div>
     </div>
   );
 }
