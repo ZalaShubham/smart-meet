@@ -1,5 +1,7 @@
 import api from './api';
 
+let inflightRefreshPromise = null;
+
 export const authService = {
   async getBootstrapStatus() {
     const { data } = await api.get('/auth/bootstrap-status');
@@ -18,8 +20,15 @@ export const authService = {
     return data.data;
   },
   async refresh() {
-    const { data } = await api.post('/auth/refresh');
-    return data.data;
+    if (!inflightRefreshPromise) {
+      inflightRefreshPromise = api
+        .post('/auth/refresh')
+        .then((res) => res.data.data)
+        .finally(() => {
+          inflightRefreshPromise = null;
+        });
+    }
+    return inflightRefreshPromise;
   },
   async logout() {
     const { data } = await api.post('/auth/logout');

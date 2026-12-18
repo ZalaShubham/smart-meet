@@ -348,7 +348,14 @@ const refresh = asyncHandler(async (req, res) => {
   activeSessions.splice(matchingIndex, 1);
   user.refreshTokens = activeSessions;
   attachRefreshSession(res, user, req);
-  await user.save();
+  try {
+    await user.save();
+  } catch (err) {
+    if (err.name === 'VersionError') {
+      throw new AppError('Refresh session already rotated. Please retry.', 401, 'INVALID_REFRESH_TOKEN');
+    }
+    throw err;
+  }
 
   const accessToken = signAccessToken(user);
 
