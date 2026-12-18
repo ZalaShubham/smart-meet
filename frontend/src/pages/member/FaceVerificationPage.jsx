@@ -12,6 +12,7 @@ import { faceService } from '../../services/faceService';
 import { extractApiError } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useFaceCamera } from '../../hooks/useFaceCamera';
+import { isLivenessActionCompleted } from '../../utils/faceDetectionUtils';
 import FaceCameraPreview from '../../components/face/FaceCameraPreview';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -36,6 +37,8 @@ export default function FaceVerificationPage() {
 
   const framesRef = useRef([]);
   const recordingRef = useRef(false);
+  const baselinePoseRef = useRef(null);
+  const advancingRef = useRef(false);
 
   const {
     videoRef,
@@ -48,21 +51,50 @@ export default function FaceVerificationPage() {
     captureFrameBlob,
   } = useFaceCamera({ autoStart: false });
 
-  // Record frame telemetry while liveness challenge is running
+  // Record frame telemetry and auto-advance when each liveness action completes
   useEffect(() => {
     if (!recordingRef.current || cameraState !== 'active' || !detection?.headPose) return;
+    const pose = detection.headPose;
     const now = Date.now();
     const lastTs = framesRef.current[framesRef.current.length - 1]?.timestamp || 0;
     if (now > lastTs) {
       framesRef.current.push({
         timestamp: now,
-        yawDeg: detection.headPose.yawDeg,
-        pitchDeg: detection.headPose.pitchDeg,
-        eyeAspectRatio: detection.headPose.eyeAspectRatio,
-        isBlinking: detection.headPose.isBlinking,
+        yawDeg: pose.yawDeg,
+        pitchDeg: pose.pitchDeg,
+        eyeAspectRatio: pose.eyeAspectRatio,
+        isBlinking: pose.isBlinking,
       });
     }
-  }, [detection, cameraState]);
+
+    if (!baselinePoseRef.current && detection.canCapture) {
+      baselinePoseRef.current = pose;
+    }
+
+    if (
+      challenge &&
+      step === 'challenge' &&
+      !advancingRef.current &&
+      framesRef.current.length >= 2 &&
+      detection.faceCount === 1
+    ) {
+      const currentAction = challenge.challenges[activeChallengeIdx];
+      if (isLivenessActionCompleted(currentAction, pose, baselinePoseRef.current)) {
+        if (activeChallengeIdx < challenge.challenges.length - 1) {
+          advancingRef.current = true;
+          setTimeout(() => {
+            baselinePoseRef.current = pose;
+            setActiveChallengeIdx((i) => i + 1);
+            advancingRef.current = false;
+          }, 350);
+        } else if (framesRef.current.length >= 4) {
+          advancingRef.current = true;
+          handleAdvanceOrSubmitLiveness();
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detection, cameraState, challenge, activeChallengeIdx, step]);
 
   const handleStartVerification = async () => {
     setBusy(true);

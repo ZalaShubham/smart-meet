@@ -177,3 +177,24 @@ export function evaluateFaceFrame(faces = [], videoWidth = 640, videoHeight = 48
     face,
   };
 }
+
+export function isLivenessActionCompleted(actionKey, headPose, baselinePose) {
+  if (!headPose) return false;
+  const baseYaw = baselinePose?.yawDeg || 0;
+  const basePitch = baselinePose?.pitchDeg || 0;
+  const baseEar = baselinePose?.eyeAspectRatio || 0.3;
+
+  switch (actionKey) {
+    case 'blink':
+      return Boolean(headPose.isBlinking) || baseEar - headPose.eyeAspectRatio >= 0.045;
+    case 'turn_left':
+    case 'turn_right':
+      return Math.abs(headPose.yawDeg - baseYaw) >= 10 || Math.abs(headPose.yawDeg) >= 10;
+    case 'look_up':
+      return Math.abs(headPose.pitchDeg - basePitch) >= 7 || Math.abs(headPose.pitchDeg) >= 7;
+    case 'center':
+      return Math.abs(headPose.yawDeg) <= 10 && Math.abs(headPose.pitchDeg) <= 14;
+    default:
+      return false;
+  }
+}
